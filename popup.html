@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 320px;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+    }
+
+    h3 {
+      margin: 0 0 20px 0;
+      color: #1a73e8;
+      font-size: 18px;
+      text-align: center;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: #1557b0;
+    }
+
+    button:disabled {
+      background-color: #dadce0;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 13px;
+      min-height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .success {
+      background-color: #e8f5e8;
+      color: #137333;
+      border: 1px solid #ceead6;
+    }
+
+    .error {
+      background-color: #fce8e6;
+      color: #d93025;
+      border: 1px solid #f9dedc;
+    }
+
+    .loading {
+      background-color: #e3f2fd;
+      color: #1565c0;
+      border: 1px solid #bbdefb;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #1565c0;
+      border-radius: 50%;
+      border-top-color: transparent;
+      animation: spin 1s linear infinite;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .info {
+      background-color: #f0f4ff;
+      color: #1a73e8;
+      border: 1px solid #d2e3fc;
+      font-size: 12px;
+      margin-top: 10px;
+      text-align: left;
+    }
+
+    .batch-info {
+      background-color: #e8f0fe;
+      border: 1px solid #d2e3fc;
+    }
+
+    .batch-btn {
+      background-color: #34a853;
+    }
+
+    .batch-btn:hover {
+      background-color: #2d9244;
+    }
+
+    .progress-container {
+      margin-top: 15px;
+      padding: 15px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #dadce0;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 20px;
+      background-color: #dadce0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: #1a73e8;
+      border-radius: 10px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      text-align: center;
+      font-size: 14px;
+      color: #202124;
+      margin-bottom: 10px;
+    }
+
+    .progress-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pause-btn, .clear-btn {
+      flex: 1;
+      padding: 8px;
+      font-size: 12px;
+    }
+
+    .pause-btn {
+      background-color: #fbbc04;
+      color: #202124;
+    }
+
+    .pause-btn:hover {
+      background-color: #e9a826;
+    }
+
+    .pause-btn.paused {
+      background-color: #34a853;
+      color: white;
+    }
+
+    .clear-btn {
+      background-color: #ea4335;
+    }
+
+    .clear-btn:hover {
+      background-color: #d33426;
+    }
+
+    .warning {
+      background-color: #fef7e0;
+      color: #b06000;
+      border: 1px solid #fdd663;
+      font-size: 12px;
+      margin: 10px 0;
+      text-align: left;
+      padding: 8px;
+    }
+
+    .format-selector {
+      margin: 15px 0;
+      padding: 10px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #dadce0;
+    }
+
+    .format-selector label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #202124;
+      margin-bottom: 8px;
+    }
+
+    .format-selector select {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 14px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      background-color: white;
+      cursor: pointer;
+    }
+
+    .format-selector select:focus {
+      outline: none;
+      border-color: #1a73e8;
+    }
+  </style>
+</head>
+<body>
+  <h3>Gemini Chat Exporter</h3>
+
+  <!-- Format Selector -->
+  <div class="format-selector">
+    <label for="exportFormat">Export Format:</label>
+    <select id="exportFormat">
+      <option value="markdown" selected>Markdown (.md) - Default</option>
+      <option value="json">JSON (.json)</option>
+    </select>
+  </div>
+
+  <button id="exportCurrentBtn">Export Full Chat History</button>
+  <button id="exportAllBtn">Export All Chats</button>
+  <button id="exportBatchBtn" class="batch-btn">🔄 Batch Export All Chats</button>
+
+  <div id="progressContainer" class="progress-container" style="display: none;">
+    <div class="progress-bar">
+      <div id="progressBar" class="progress-fill"></div>
+    </div>
+    <div id="progressText" class="progress-text">0 / 0</div>
+    <div class="progress-buttons">
+      <button id="pauseBtn" class="pause-btn">⏸ Pause</button>
+      <button id="clearProgressBtn" class="clear-btn">🗑 Clear Progress</button>
+    </div>
+  </div>
+
+  <div class="warning">
+    <strong>🔄 Full History Mode:</strong><br>
+    Automatically scrolls to load your complete conversation before export. May take 30-60 seconds for long chats.
+  </div>
+
+  <div class="info batch-info">
+    <strong>Batch Export:</strong><br>
+    • Automatically exports all chats from sidebar<br>
+    • Progress is saved - can resume if interrupted<br>
+    • <strong>Default format: Markdown (.md)</strong>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="info" id="info">
+    <strong>Usage:</strong><br>
+    • Make sure you're on gemini.google.com<br>
+    • <strong style="color: #d93025;">If you see connection error, refresh the page first!</strong><br>
+    • Full History: Loads complete conversation via auto-scroll<br>
+    • All Chats: Exports current + sidebar history<br>
+    • Batch Export: Exports all chats automatically<br>
+    <strong>📁 Files saved to:</strong> Downloads/gemini-export-{filename}.md/json
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
