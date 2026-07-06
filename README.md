@@ -158,6 +158,61 @@ This extension is not affiliated with Google or the Gemini AI service. It's an i
 
 ## Changelog
 
+### v1.5.2
+- **Fixed "Choose an account" Issue**
+  - Use sidebar element click() instead of full URL navigation
+  - Preserve login session by staying in same page context
+  - Use relative URLs `/app/{chatId}` instead of absolute URLs
+- **Unified Chat IDs**
+  - All chat IDs now come from real Gemini URLs (no sidebar-chat-X fallback)
+  - File names: `gemini-export-{filename}-{date}.md/json`
+- **Improved Scrolling**
+  - 5 rounds of PageUp/Home keyboard events for history loading
+  - Each round: 10 scroll attempts with 1500ms wait
+- **Git Version Control**
+  - Added git repository with version tags
+  - User configured as: robin / robin@local
+
+### v1.5.1
+- **Unified Chat IDs**
+  - Removed sidebar-chat-${index} fallback
+  - Only accept valid Gemini URLs with /app/xxx or /chat/xxx
+
+### v1.5.0
+- **URL Navigation Instead of Click**
+  - Use window.location.href to navigate (avoid pin/unpin popup)
+  - Longer wait times for page load (3s + 1.5s + 1.5s)
+- **Keyboard Scrolling Events**
+  - Added Home, PageUp, End keyboard events
+  - 5 rounds × 10 attempts of up-scrolling
+  - Final sweep from top to bottom
+
+### v1.4.6
+- **Sidebar Scroll Optimization**
+  - Scroll sidebar DOWN first to load all chats (30 attempts)
+  - Then scroll back to top
+- **Chat Content Container Detection**
+  - Added sidebar exclusion logic
+  - Only scroll chat content area, NOT sidebar
+
+### v1.4.5
+- **Fixed Download Issue**
+  - Use Chrome Downloads API instead of a.click()
+  - Added fallbackDownload() with MouseEvent dispatch
+- **Changed Folder Separator**
+  - File names: `gemini-export-{filename}-{date}` (use `-` not `/`)
+
+### v1.4.4
+- **Fixed Conversation Order**
+  - Messages collected in DOM order with `order_X_role` keys
+  - Added similarity check to dedupe consecutive duplicates
+  - Proper user→assistant→user→assistant sequence
+
+### v1.4.3
+- **Fixed Code Duplication**
+  - Removed duplicate isScrollable() and message listener code
+  - Content script loads immediately without waiting
+
 ### v1.4.2
 - **Added Markdown Export Format**
   - New format selector dropdown (Markdown default, JSON option)
