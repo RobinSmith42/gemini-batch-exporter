@@ -3,7 +3,9 @@
     "allow": [
       "Bash(git init *)",
       "Bash(git config *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit -m 'v1.5.2: Fix '\\\\''Choose an account'\\\\'' issue and unified chat IDs *)",
+      "Bash(git tag *)"
     ]
   }
 }

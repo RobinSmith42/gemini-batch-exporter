@@ -1,8 +1,8 @@
-// Gemini Chat Exporter v1.5.2
+// Gemini Chat Exporter v1.5.3
 // Enhanced scroll loading for virtualized chat lists
 
 // Initialize IMMEDIATELY - no waiting for DOM
-console.log('🟢 Gemini Chat Exporter v1.5.2 content script loaded');
+console.log('🟢 Gemini Chat Exporter v1.5.3 content script loaded');
 
 let batchExportRunning = false;
 let exportFormat = 'markdown';
@@ -315,8 +315,9 @@ async function loadAllMessages() {
 }
 
 function findMainScrollContainer() {
-  // IMPORTANT: Must find the chat content area, NOT the sidebar!
-  // Sidebar selectors to EXCLUDE
+  console.log('🔍 Finding chat content scroll container (NOT sidebar)...');
+
+  // Sidebar selectors to EXCLUDE - MUST NOT scroll these
   const sidebarSelectors = [
     'nav',
     'aside',
@@ -325,22 +326,81 @@ function findMainScrollContainer() {
     '[data-test-id="chat-history"]',
     '.chat-history',
     '[class*="sidebar"]',
-    '[class*="nav"]',
-    '[class*="history"]'
+    '[class*="side-nav"]',
+    '[class*="history-panel"]'
   ];
 
   // Check if element is a sidebar
   function isSidebar(el) {
     for (const selector of sidebarSelectors) {
       try {
-        if (el.matches(selector)) {
-          return true;
-        }
-        // Check parent elements too
-        if (el.closest(selector)) {
+        if (el.matches(selector) || el.closest(selector)) {
           return true;
         }
       } catch (e) {}
+    }
+    return false;
+  }
+
+  // Priority selectors for chat content scroll container
+  const chatContentSelectors = [
+    'main',
+    '.main-content',
+    '.conversation-area',
+    '.chat-area',
+    '.messages-container',
+    '[role="main"]',
+    '.content-container',
+    '.app-content',
+    '[class*="conversation"]',
+    '[class*="chat"]',
+    '[class*="message"]',
+    '[role="log"]',
+    '[role="feed"]'
+  ];
+
+  // Try priority selectors first, EXCLUDING sidebar
+  for (const selector of chatContentSelectors) {
+    const elements = document.querySelectorAll(selector);
+    for (const el of elements) {
+      if (isSidebar(el)) continue;
+      if (isScrollable(el)) {
+        console.log(`✓ Found chat scroll container: ${selector}`);
+        console.log(`  Element: ${el.tagName}.${el.className?.substring(0, 50)}`);
+        console.log(`  ScrollHeight: ${el.scrollHeight}, ClientHeight: ${el.clientHeight}`);
+        return el;
+      }
+    }
+  }
+
+  // Fallback: find scrollable that contains messages
+  const allElements = document.querySelectorAll('*');
+  let bestContainer = null;
+  let bestScore = 0;
+
+  for (const el of allElements) {
+    try {
+      if (isSidebar(el) || !isScrollable(el)) continue;
+
+      const userQueries = el.querySelectorAll('user-query, USER-QUERY');
+      const modelResponses = el.querySelectorAll('model-response, MODEL-RESPONSE');
+      const score = userQueries.length + modelResponses.length;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestContainer = el;
+      }
+    } catch (e) {}
+  }
+
+  if (bestContainer) {
+    console.log(`✓ Found chat scroll container by message count: score=${bestScore}`);
+    return bestContainer;
+  }
+
+  console.warn('⚠️ No chat scroll container found!');
+  return null;
+}
     }
     return false;
   }
@@ -764,7 +824,7 @@ async function downloadAsJSON(data, filename) {
       const exportData = {
         export_info: {
           timestamp: new Date().toISOString(),
-          source: 'Gemini Chat Exporter v1.5.2',
+          source: 'Gemini Chat Exporter v1.5.3',
           total_chats: data.length,
           total_messages: data.reduce((sum, chat) => sum + (chat.messages?.length || 0), 0)
         },
@@ -855,7 +915,7 @@ async function downloadAsMarkdown(data, filename) {
       markdownContent += `> **Exported:** ${new Date().toLocaleString()}\n`;
       markdownContent += `> **Total Chats:** ${data.length}\n`;
       markdownContent += `> **Total Messages:** ${data.reduce((sum, chat) => sum + (chat.messages?.length || 0), 0)}\n`;
-      markdownContent += `> **Source:** Gemini Chat Exporter v1.5.2\n\n`;
+      markdownContent += `> **Source:** Gemini Chat Exporter v1.5.3\n\n`;
       markdownContent += `---\n\n`;
 
       // Process each chat
@@ -907,7 +967,7 @@ async function downloadAsMarkdown(data, filename) {
 
       // Add footer
       markdownContent += `\n---\n\n`;
-      markdownContent += `*Exported with Gemini Chat Exporter v1.5.2*\n`;
+      markdownContent += `*Exported with Gemini Chat Exporter v1.5.3*\n`;
 
       const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -946,7 +1006,7 @@ async function downloadAsMarkdown(data, filename) {
   });
 }
 
-console.log('Gemini Chat Exporter v1.5.2 loaded - Progressive scroll + Markdown export support');
+console.log('Gemini Chat Exporter v1.5.3 loaded - Progressive scroll + Markdown export support');
 
 // ============================================
 // BATCH EXPORT FUNCTIONS
@@ -1056,42 +1116,52 @@ async function getChatListFromSidebar() {
 async function scrollSidebarToLoadAll(sidebar) {
   console.log('🔄 Scrolling sidebar to load all chats...');
 
-  // Phase 1: Scroll down to load all chats (scroll to bottom)
+  // Phase 1: Scroll DOWN multiple rounds to load all chats
   let lastItemCount = 0;
-  let noChangeCount = 0;
-  let scrollDownAttempts = 0;
-  const maxDownAttempts = 30; // Increased max attempts
+  let totalItemsFound = 0;
+  const maxRounds = 10; // 10 rounds of down-scrolling
 
-  console.log('⬇️ Phase 1: Scroll sidebar DOWN to bottom');
+  console.log('⬇️ Phase 1: Scroll sidebar DOWN in multiple rounds');
 
-  while (scrollDownAttempts < maxDownAttempts) {
-    // Scroll to bottom
-    sidebar.scrollTop = sidebar.scrollHeight;
-    await new Promise(resolve => setTimeout(resolve, 600));
+  for (let round = 1; round <= maxRounds; round++) {
+    console.log(`\n🔄 === SIDEBAR SCROLL ROUND ${round}/${maxRounds} ===`);
 
-    const currentCount = sidebar.querySelectorAll('a, button').length;
-    console.log(`📊 Sidebar scroll down attempt ${scrollDownAttempts + 1}: ${currentCount} items`);
+    // Within each round, scroll down multiple times
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const prevCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
 
-    if (currentCount === lastItemCount) {
-      noChangeCount++;
-      if (noChangeCount >= 5) {
-        console.log('✅ Sidebar reached bottom - no more chats loading');
-        break;
+      // Scroll to bottom
+      sidebar.scrollTop = sidebar.scrollHeight;
+      await new Promise(resolve => setTimeout(resolve, 800)); // Longer wait
+
+      const currentCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
+      const newItems = currentCount - prevCount;
+
+      console.log(`  Round ${round} Attempt ${attempt}: scrollTop=${sidebar.scrollTop}/${sidebar.scrollHeight}, items=${currentCount} (+${newItems})`);
+
+      // Update total
+      if (currentCount > totalItemsFound) {
+        totalItemsFound = currentCount;
       }
-    } else {
-      noChangeCount = 0;
-      lastItemCount = currentCount;
     }
 
-    scrollDownAttempts++;
+    // Check progress after each round
+    console.log(`📊 After round ${round}: ${totalItemsFound} chat links found`);
+
+    // If no new items in last round, we might be done
+    if (lastItemCount === totalItemsFound && round > 3) {
+      console.log('✅ Sidebar reached bottom - no new chats loading');
+      break;
+    }
+    lastItemCount = totalItemsFound;
   }
 
-  console.log(`📊 Sidebar: Found ${lastItemCount} items after scrolling down`);
+  console.log(`📊 Sidebar: Found ${totalItemsFound} total chat links after all scrolling`);
 
-  // Phase 2: Scroll back to top
+  // Phase 2: Scroll back to top for clean state
   console.log('⬆️ Phase 2: Scroll sidebar back to top');
   sidebar.scrollTop = 0;
-  await new Promise(resolve => setTimeout(resolve, 300));
+  await new Promise(resolve => setTimeout(resolve, 500));
 
   console.log('✅ Sidebar scroll complete');
 }
@@ -1260,7 +1330,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
       }
 
       content += `\n---\n\n`;
-      content += `*Exported with Gemini Chat Exporter v1.5.2*\n`;
+      content += `*Exported with Gemini Chat Exporter v1.5.3*\n`;
 
       mimeType = 'text/markdown;charset=utf-8';
       filename = `gemini-export-gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.md`;
@@ -1269,7 +1339,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
       const exportData = {
         export_info: {
           timestamp: new Date().toISOString(),
-          source: 'Gemini Chat Exporter v1.5.2',
+          source: 'Gemini Chat Exporter v1.5.3',
           chat_id: chatId
         },
         chat: chatData

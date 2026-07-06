@@ -9,6 +9,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Reference HTML files (for debugging/analysis only)
+ref/
+
 # Logs
 *.log
 npm-debug.log*
