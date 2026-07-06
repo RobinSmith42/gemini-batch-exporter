@@ -1,8 +1,8 @@
-// Gemini Chat Exporter v1.5.3
+// Gemini Chat Exporter v1.5.4
 // Enhanced scroll loading for virtualized chat lists
 
 // Initialize IMMEDIATELY - no waiting for DOM
-console.log('🟢 Gemini Chat Exporter v1.5.3 content script loaded');
+console.log('🟢 Gemini Chat Exporter v1.5.4 content script loaded');
 
 let batchExportRunning = false;
 let exportFormat = 'markdown';
@@ -317,17 +317,27 @@ async function loadAllMessages() {
 function findMainScrollContainer() {
   console.log('🔍 Finding chat content scroll container (NOT sidebar)...');
 
-  // Sidebar selectors to EXCLUDE - MUST NOT scroll these
+  // Sidebar selectors to EXCLUDE - MUST NOT scroll these (from HTML analysis)
   const sidebarSelectors = [
+    // Gemini sidebar containers from HTML analysis
+    '.sidenav-with-history-container',
+    '.ia-redesign.rail',
+    '.overflow-container[data-test-id="overflow-container"]',
+    '.gds-sidenav-list',
+    '.mat-mdc-nav-list.gds-sidenav-list',
+    '.top-action-list-scrollable',
+    '.chat-history',
+    '.chat-history-list',
+    // Generic sidebar selectors
     'nav',
     'aside',
     '[role="navigation"]',
     'nav[role="navigation"]',
     '[data-test-id="chat-history"]',
-    '.chat-history',
     '[class*="sidebar"]',
     '[class*="side-nav"]',
-    '[class*="history-panel"]'
+    '[class*="history-panel"]',
+    '[class*="rail"]'
   ];
 
   // Check if element is a sidebar
@@ -342,21 +352,24 @@ function findMainScrollContainer() {
     return false;
   }
 
-  // Priority selectors for chat content scroll container
+  // Priority selectors for chat content scroll container (from HTML analysis)
   const chatContentSelectors = [
-    'main',
+    // Primary scroll containers from HTML analysis
+    '#chat-history',
+    '.chat-history-scroll-container',
+    '[chatcontentdimensions]',
+    '.chat-container',
     '.main-content',
+    '.chat-app',
+    // Additional selectors
+    'main',
     '.conversation-area',
-    '.chat-area',
     '.messages-container',
     '[role="main"]',
-    '.content-container',
-    '.app-content',
-    '[class*="conversation"]',
-    '[class*="chat"]',
-    '[class*="message"]',
     '[role="log"]',
-    '[role="feed"]'
+    '[role="feed"]',
+    '[class*="conversation"]',
+    '[class*="message"]'
   ];
 
   // Try priority selectors first, EXCLUDING sidebar
@@ -824,7 +837,7 @@ async function downloadAsJSON(data, filename) {
       const exportData = {
         export_info: {
           timestamp: new Date().toISOString(),
-          source: 'Gemini Chat Exporter v1.5.3',
+          source: 'Gemini Chat Exporter v1.5.4',
           total_chats: data.length,
           total_messages: data.reduce((sum, chat) => sum + (chat.messages?.length || 0), 0)
         },
@@ -915,7 +928,7 @@ async function downloadAsMarkdown(data, filename) {
       markdownContent += `> **Exported:** ${new Date().toLocaleString()}\n`;
       markdownContent += `> **Total Chats:** ${data.length}\n`;
       markdownContent += `> **Total Messages:** ${data.reduce((sum, chat) => sum + (chat.messages?.length || 0), 0)}\n`;
-      markdownContent += `> **Source:** Gemini Chat Exporter v1.5.3\n\n`;
+      markdownContent += `> **Source:** Gemini Chat Exporter v1.5.4\n\n`;
       markdownContent += `---\n\n`;
 
       // Process each chat
@@ -967,7 +980,7 @@ async function downloadAsMarkdown(data, filename) {
 
       // Add footer
       markdownContent += `\n---\n\n`;
-      markdownContent += `*Exported with Gemini Chat Exporter v1.5.3*\n`;
+      markdownContent += `*Exported with Gemini Chat Exporter v1.5.4*\n`;
 
       const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -1006,7 +1019,7 @@ async function downloadAsMarkdown(data, filename) {
   });
 }
 
-console.log('Gemini Chat Exporter v1.5.3 loaded - Progressive scroll + Markdown export support');
+console.log('Gemini Chat Exporter v1.5.4 loaded - Progressive scroll + Markdown export support');
 
 // ============================================
 // BATCH EXPORT FUNCTIONS
@@ -1330,7 +1343,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
       }
 
       content += `\n---\n\n`;
-      content += `*Exported with Gemini Chat Exporter v1.5.3*\n`;
+      content += `*Exported with Gemini Chat Exporter v1.5.4*\n`;
 
       mimeType = 'text/markdown;charset=utf-8';
       filename = `gemini-export-gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.md`;
@@ -1339,7 +1352,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
       const exportData = {
         export_info: {
           timestamp: new Date().toISOString(),
-          source: 'Gemini Chat Exporter v1.5.3',
+          source: 'Gemini Chat Exporter v1.5.4',
           chat_id: chatId
         },
         chat: chatData
