@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Handle ping IMMEDIATELY - always respond
   if (message.action === 'ping') {
     console.log('✅ Ping received, sending response');
-    sendResponse({ success: true, loaded: true, version: '1.4.3' });
+    sendResponse({ success: true, loaded: true, version: '1.5.4' });
     return true;
   }
 
@@ -413,66 +413,6 @@ function findMainScrollContainer() {
 
   console.warn('⚠️ No chat scroll container found!');
   return null;
-}
-    }
-    return false;
-  }
-
-  // Priority selectors for Gemini's main chat scroll container (NOT sidebar)
-  const prioritySelectors = [
-    '.chat-history-scroll-container',
-    '#chat-history',
-    '.chat-history',
-    'infinite-scroller',
-    '.conversation-container',
-    '[role="log"]',
-    '[role="feed"]',
-    'main',
-    'section',
-    'article'
-  ];
-
-  // Try priority selectors first, but EXCLUDE sidebar
-  for (const selector of prioritySelectors) {
-    const elements = document.querySelectorAll(selector);
-    for (const el of elements) {
-      if (el && isScrollable(el) && !isSidebar(el)) {
-        console.log(`✓ Found chat content container: ${selector} (NOT sidebar)`);
-        return el;
-      }
-    }
-  }
-
-  // Then try to find any scrollable container that is NOT sidebar
-  const allElements = document.querySelectorAll('*');
-  let bestContainer = null;
-  let bestScrollHeight = 0;
-
-  for (const el of allElements) {
-    try {
-      // Skip if it's a sidebar
-      if (isSidebar(el)) {
-        continue;
-      }
-
-      if (isScrollable(el)) {
-        // Prefer containers with larger scroll height (more content)
-        // But must NOT be sidebar
-        if (el.scrollHeight > bestScrollHeight) {
-          bestScrollHeight = el.scrollHeight;
-          bestContainer = el;
-        }
-      }
-    } catch (e) {}
-  }
-
-  if (bestContainer) {
-    console.log(`✓ Found chat content container (fallback) with scrollHeight: ${bestScrollHeight}`);
-  } else {
-    console.warn('⚠️ Could not find chat content scroll container!');
-  }
-
-  return bestContainer;
 }
 
 // Real smooth scrolling functions

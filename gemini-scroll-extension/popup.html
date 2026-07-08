@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini Scroll Tester</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <h2>🧪 Gemini Scroll Tester</h2>
+
+    <!-- Sidebar 区域 -->
+    <div class="section sidebar-section">
+      <h3>📁 Sidebar 滚动测试</h3>
+      <div class="buttons">
+        <button class="btn" id="sidebar-1">方法1: scrollTop 向下</button>
+        <button class="btn" id="sidebar-1b">方法1b: scrollTop 向上</button>
+        <button class="btn" id="sidebar-2">方法2: scrollIntoView</button>
+        <button class="btn" id="sidebar-3">方法3: wheel event</button>
+        <button class="btn" id="sidebar-4">方法4: keyboard</button>
+        <button class="btn" id="sidebar-5">方法5: scrollTo</button>
+        <button class="btn info-btn" id="sidebar-info">显示容器信息</button>
+      </div>
+      <div class="result" id="sidebar-result">
+        <div class="placeholder">点击上方按钮测试滚动方法</div>
+      </div>
+    </div>
+
+    <!-- Chat 区域 -->
+    <div class="section chat-section">
+      <h3>💬 Chat 窗口滚动测试</h3>
+      <div class="buttons">
+        <button class="btn" id="chat-1">方法1: scrollTop 向下</button>
+        <button class="btn" id="chat-1b">方法1b: scrollTop 向上</button>
+        <button class="btn" id="chat-2">方法2: scrollIntoView</button>
+        <button class="btn" id="chat-3">方法3: wheel event</button>
+        <button class="btn" id="chat-4">方法4: keyboard</button>
+        <button class="btn" id="chat-5">方法5: scrollBy</button>
+        <button class="btn" id="chat-6">方法6: smooth scroll</button>
+        <button class="btn info-btn" id="chat-info">显示容器信息</button>
+      </div>
+      <div class="result" id="chat-result">
+        <div class="placeholder">点击上方按钮测试滚动方法</div>
+      </div>
+    </div>
+
+    <!-- 全局信息 -->
+    <div class="section info-section">
+      <button class="btn detect-btn" id="detect-all">🔍 检测所有滚动容器</button>
+      <div class="result" id="info-output">
+        <div class="placeholder">点击按钮查看所有可滚动元素</div>
+      </div>
+    </div>
+
+    <!-- 说明 -->
+    <div class="notes">
+      <p>💡 使用说明：</p>
+      <ul>
+        <li>打开 Gemini 页面 (<a href="https://gemini.google.com/app" target="_blank">gemini.google.com</a>)</li>
+        <li>点击各个测试按钮观察滚动效果</li>
+        <li>查看控制台 (F12) 获取详细日志</li>
+        <li>✅ 绿色表示成功，❌ 红色表示失败</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

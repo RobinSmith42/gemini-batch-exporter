@@ -1,0 +1,639 @@
+// Gemini Scroll Tester Extension - Content Script
+// 测试 Gemini 页面的各种滚动方法
+
+console.log('🟢 Gemini Scroll Tester loaded');
+
+// ============================================
+// 辅助函数
+// ============================================
+
+function isScrollable(el) {
+  try {
+    const style = window.getComputedStyle(el);
+    const overflowY = style.overflowY;
+    const overflow = style.overflow;
+
+    return (overflowY === 'auto' || overflowY === 'scroll' || overflow === 'auto' || overflow === 'scroll')
+           && el.scrollHeight > el.clientHeight + 50;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getContainerInfo(container) {
+  if (!container) {
+    return { error: '容器未找到' };
+  }
+
+  return {
+    tagName: container.tagName,
+    className: container.className?.substring(0, 100),
+    id: container.id,
+    scrollHeight: container.scrollHeight,
+    clientHeight: container.clientHeight,
+    scrollTop: container.scrollTop,
+    scrollable: isScrollable(container),
+    overflowY: window.getComputedStyle(container).overflowY
+  };
+}
+
+async function detectScrollSuccess(container, beforePosition, timeout = 1000) {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const currentPosition = container?.scrollTop || 0;
+      const positionChanged = Math.abs(currentPosition - beforePosition) > 10;
+
+      resolve({
+        success: positionChanged,
+        before: beforePosition,
+        after: currentPosition,
+        delta: currentPosition - beforePosition,
+        message: positionChanged ?
+          `✅ 成功滚动 ${Math.abs(currentPosition - beforePosition)}px` :
+          `❌ 滚动失败，位置未改变`
+      });
+    }, timeout);
+  });
+}
+
+// ============================================
+// 查找滚动容器
+// ============================================
+
+function findSidebarContainer() {
+  console.log('🔍 Looking for sidebar container...');
+
+  const selectors = [
+    'nav[role="navigation"]',
+    '[data-test-id="chat-history"]',
+    '.chat-history',
+    'aside',
+    '[class*="sidebar"]',
+    '[class*="history"]',
+    'nav'
+  ];
+
+  for (const selector of selectors) {
+    try {
+      const el = document.querySelector(selector);
+      if (el && isScrollable(el)) {
+        console.log(`✓ Found sidebar: ${selector}`);
+        return el;
+      }
+    } catch (e) {}
+  }
+
+  // Fallback: 查找包含聊天链接的可滚动元素
+  const all = document.querySelectorAll('*');
+  for (const el of all) {
+    try {
+      if (isScrollable(el) && el.querySelector('a[href*="/app/"]')) {
+        console.log('✓ Found sidebar (fallback)');
+        return el;
+      }
+    } catch (e) {}
+  }
+
+  console.warn('⚠️ Sidebar container not found');
+  return null;
+}
+
+function findChatContainer() {
+  console.log('🔍 Looking for chat container...');
+
+  const selectors = [
+    '.chat-history-scroll-container',
+    '#chat-history',
+    '[chatcontentdimensions]',
+    'main',
+    '[role="log"]',
+    '[role="feed"]',
+    '.conversation-container'
+  ];
+
+  for (const selector of selectors) {
+    try {
+      const el = document.querySelector(selector);
+      if (el && isScrollable(el)) {
+        console.log(`✓ Found chat: ${selector}`);
+        return el;
+      }
+    } catch (e) {}
+  }
+
+  // Fallback: 查找包含消息的可滚动元素
+  const all = document.querySelectorAll('*');
+  let bestContainer = null;
+  let bestScore = 0;
+
+  for (const el of all) {
+    try {
+      if (isScrollable(el)) {
+        const userQueries = el.querySelectorAll('user-query, USER-QUERY');
+        const modelResponses = el.querySelectorAll('model-response, MODEL-RESPONSE');
+        const score = userQueries.length + modelResponses.length;
+        if (score > bestScore) {
+          bestScore = score;
+          bestContainer = el;
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (bestContainer) {
+    console.log(`✓ Found chat (fallback) with score ${bestScore}`);
+  } else {
+    console.warn('⚠️ Chat container not found');
+  }
+
+  return bestContainer;
+}
+
+// ============================================
+// Sidebar 滚动方法
+// ============================================
+
+async function sidebar_scrollTop_down() {
+  console.log('🧪 Testing Sidebar Method 1: scrollTop (scroll down)');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+  sidebar.scrollTop = sidebar.scrollHeight;
+
+  const result = await detectScrollSuccess(sidebar, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+async function sidebar_scrollTop_up() {
+  console.log('🧪 Testing Sidebar Method 1b: scrollTop (scroll up)');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+  sidebar.scrollTop = 0;
+
+  const result = await detectScrollSuccess(sidebar, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+async function sidebar_scrollIntoView() {
+  console.log('🧪 Testing Sidebar Method 2: scrollIntoView');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+  const lastItem = sidebar.querySelector('a:last-child') || sidebar.lastElementChild;
+
+  if (lastItem) {
+    lastItem.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  } else {
+    return { success: false, message: '❌ 未找到最后一个元素' };
+  }
+
+  const result = await detectScrollSuccess(sidebar, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+async function sidebar_wheel_event() {
+  console.log('🧪 Testing Sidebar Method 3: wheel event');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+
+  // 模拟多次滚轮事件
+  for (let i = 0; i < 10; i++) {
+    const wheelEvent = new WheelEvent('wheel', {
+      deltaY: 500,
+      deltaMode: 0,
+      bubbles: true
+    });
+    sidebar.dispatchEvent(wheelEvent);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  const result = await detectScrollSuccess(sidebar, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+async function sidebar_keyboard() {
+  console.log('🧪 Testing Sidebar Method 4: keyboard (End key)');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+
+  // 模拟 End 键
+  const endEvent = new KeyboardEvent('keydown', {
+    key: 'End',
+    code: 'End',
+    keyCode: 35,
+    which: 35,
+    bubbles: true,
+    cancelable: true
+  });
+
+  // 在 sidebar 和 document 上都触发
+  sidebar.dispatchEvent(endEvent);
+  document.dispatchEvent(endEvent);
+
+  const result = await detectScrollSuccess(sidebar, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+async function sidebar_scrollTo() {
+  console.log('🧪 Testing Sidebar Method 5: scrollTo');
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器' };
+  }
+
+  const before = sidebar.scrollTop;
+  sidebar.scrollTo({
+    top: sidebar.scrollHeight,
+    behavior: 'smooth'
+  });
+
+  const result = await detectScrollSuccess(sidebar, before, 1500);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(sidebar),
+    ...result
+  };
+}
+
+// ============================================
+// Chat 窗口滚动方法
+// ============================================
+
+async function chat_scrollTop_down() {
+  console.log('🧪 Testing Chat Method 1: scrollTop (scroll down)');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+  chat.scrollTop = chat.scrollHeight;
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_scrollTop_up() {
+  console.log('🧪 Testing Chat Method 1b: scrollTop (scroll up)');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+  chat.scrollTop = 0;
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_scrollIntoView() {
+  console.log('🧪 Testing Chat Method 2: scrollIntoView');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+  const lastMessage = chat.querySelector('model-response:last-child, MODEL-RESPONSE:last-child');
+
+  if (lastMessage) {
+    lastMessage.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  } else {
+    // Fallback: 使用最后一个子元素
+    const lastChild = chat.lastElementChild;
+    if (lastChild) {
+      lastChild.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    } else {
+      return { success: false, message: '❌ 未找到最后一个消息元素' };
+    }
+  }
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_wheel_event() {
+  console.log('🧪 Testing Chat Method 3: wheel event');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+
+  // 模拟多次滚轮事件向下滚动
+  for (let i = 0; i < 10; i++) {
+    const wheelEvent = new WheelEvent('wheel', {
+      deltaY: 500,
+      deltaMode: 0,
+      bubbles: true
+    });
+    chat.dispatchEvent(wheelEvent);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_keyboard() {
+  console.log('🧪 Testing Chat Method 4: keyboard (End/Home keys)');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+
+  // 先模拟 End 键滚动到底部
+  const endEvent = new KeyboardEvent('keydown', {
+    key: 'End',
+    code: 'End',
+    keyCode: 35,
+    which: 35,
+    bubbles: true,
+    cancelable: true
+  });
+
+  chat.dispatchEvent(endEvent);
+  document.dispatchEvent(endEvent);
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_scrollBy() {
+  console.log('🧪 Testing Chat Method 5: scrollBy');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+  chat.scrollBy({
+    top: 1000,
+    behavior: 'smooth'
+  });
+
+  const result = await detectScrollSuccess(chat, before);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+async function chat_smooth_scroll() {
+  console.log('🧪 Testing Chat Method 6: smooth scroll animation');
+  const chat = findChatContainer();
+
+  if (!chat) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  const before = chat.scrollTop;
+  const targetPosition = chat.scrollHeight;
+  const startPosition = chat.scrollTop;
+  const distance = targetPosition - startPosition;
+  const duration = 1000;
+  const startTime = performance.now();
+
+  if (Math.abs(distance) < 10) {
+    return {
+      container: getContainerInfo(chat),
+      success: false,
+      message: '⚠️ 已经在底部，无法测试滚动'
+    };
+  }
+
+  function animate(currentTime) {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const easeProgress = progress * (2 - progress); // easeOutQuad
+
+    chat.scrollTop = startPosition + distance * easeProgress;
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    }
+  }
+
+  requestAnimationFrame(animate);
+
+  const result = await detectScrollSuccess(chat, before, 1500);
+  console.log(`📊 Result: ${result.message}`);
+
+  return {
+    container: getContainerInfo(chat),
+    ...result
+  };
+}
+
+// ============================================
+// 检测所有滚动容器
+// ============================================
+
+function detectAllContainers() {
+  console.log('🔍 Detecting all scrollable containers...');
+
+  const results = {
+    sidebar: null,
+    chat: null,
+    allScrollable: []
+  };
+
+  // 查找 sidebar
+  results.sidebar = getContainerInfo(findSidebarContainer());
+
+  // 查找 chat
+  results.chat = getContainerInfo(findChatContainer());
+
+  // 查找所有可滚动元素
+  const all = document.querySelectorAll('*');
+  const scrollableElements = [];
+
+  for (const el of all) {
+    try {
+      if (isScrollable(el)) {
+        scrollableElements.push({
+          tagName: el.tagName,
+          className: el.className?.substring(0, 50),
+          id: el.id,
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          scrollTop: el.scrollTop,
+          hasChatLinks: el.querySelector('a[href*="/app/"]') ? true : false,
+          hasMessages: el.querySelector('user-query, USER-QUERY, model-response, MODEL-RESPONSE') ? true : false
+        });
+      }
+    } catch (e) {}
+  }
+
+  results.allScrollable = scrollableElements;
+
+  console.log(`📊 Found ${scrollableElements.length} scrollable elements`);
+  console.log('Results:', results);
+
+  return results;
+}
+
+// ============================================
+// Message Listener
+// ============================================
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log('📨 Received message:', message.action);
+
+  // 使用 Promise 处理异步响应
+  (async () => {
+    let result;
+
+    switch (message.action) {
+      // Sidebar 滚动方法
+      case 'sidebar_scrollTop_down':
+        result = await sidebar_scrollTop_down();
+        break;
+      case 'sidebar_scrollTop_up':
+        result = await sidebar_scrollTop_up();
+        break;
+      case 'sidebar_scrollIntoView':
+        result = await sidebar_scrollIntoView();
+        break;
+      case 'sidebar_wheel_event':
+        result = await sidebar_wheel_event();
+        break;
+      case 'sidebar_keyboard':
+        result = await sidebar_keyboard();
+        break;
+      case 'sidebar_scrollTo':
+        result = await sidebar_scrollTo();
+        break;
+
+      // Chat 滚动方法
+      case 'chat_scrollTop_down':
+        result = await chat_scrollTop_down();
+        break;
+      case 'chat_scrollTop_up':
+        result = await chat_scrollTop_up();
+        break;
+      case 'chat_scrollIntoView':
+        result = await chat_scrollIntoView();
+        break;
+      case 'chat_wheel_event':
+        result = await chat_wheel_event();
+        break;
+      case 'chat_keyboard':
+        result = await chat_keyboard();
+        break;
+      case 'chat_scrollBy':
+        result = await chat_scrollBy();
+        break;
+      case 'chat_smooth_scroll':
+        result = await chat_smooth_scroll();
+        break;
+
+      // 信息查询
+      case 'sidebar_info':
+        result = { container: getContainerInfo(findSidebarContainer()) };
+        break;
+      case 'chat_info':
+        result = { container: getContainerInfo(findChatContainer()) };
+        break;
+      case 'detect_all':
+        result = detectAllContainers();
+        break;
+
+      default:
+        result = { error: 'Unknown action: ' + message.action };
+    }
+
+    sendResponse(result);
+  })();
+
+  return true; // 保持消息通道打开，等待异步响应
+});
+
+console.log('✅ Gemini Scroll Tester ready');
