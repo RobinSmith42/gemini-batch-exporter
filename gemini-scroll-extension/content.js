@@ -575,34 +575,46 @@ async function getAllChatTitles() {
 
   console.log('✓ Found sidebar, starting to scroll and collect titles...');
 
-  // 先滚动到底部加载所有聊天
-  const beforeScrollTop = sidebar.scrollTop;
-  let totalTitles = 0;
-  let round = 0;
-  const maxRounds = 15; // 最多滚动15轮
+  // 阶段1：向下滚动直到真的无法继续滚动
+  console.log('⬇️ Phase 1: Scrolling down until scroll position stops changing');
 
-  // 阶段1：向下滚动加载所有聊天
-  console.log('⬇️ Phase 1: Scrolling down to load all chats');
+  let noChangeCount = 0; // 连续滚动失败的次数
+  const maxNoChangeAttempts = 5; // 连续5次滚动失败才停止
+  let totalAttempts = 0; // 总尝试次数
+  const maxTotalAttempts = 50; // 最多尝试50次（防止无限循环）
 
-  while (round < maxRounds) {
-    round++;
-    const prevCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
+  while (noChangeCount < maxNoChangeAttempts && totalAttempts < maxTotalAttempts) {
+    totalAttempts++;
+    const beforePosition = sidebar.scrollTop;
+    const beforeCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
 
     // 使用 scrollTop 方法向下滚动
     sidebar.scrollTop = sidebar.scrollHeight;
-    await new Promise(resolve => setTimeout(resolve, 800));
 
-    const currentCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
-    console.log(`  Round ${round}: Found ${currentCount} chat links (+${currentCount - prevCount})`);
+    // 等待足够时间让内容加载
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
-    // 如果连续几轮没有新聊天，说明已经到底了
-    if (currentCount === prevCount && round > 3) {
-      console.log('✅ Reached bottom - no more chats loading');
-      break;
+    const afterPosition = sidebar.scrollTop;
+    const afterCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
+
+    // 检测滚动是否成功（位置变化 > 10px）
+    const positionChanged = Math.abs(afterPosition - beforePosition) > 10;
+    const countChanged = afterCount > beforeCount;
+
+    console.log(`  Attempt ${totalAttempts}: scrollTop=${beforePosition}→${afterPosition} (${afterPosition - beforePosition}px), links=${beforeCount}→${afterCount}`);
+
+    if (positionChanged || countChanged) {
+      // 滚动成功，重置计数器
+      noChangeCount = 0;
+      console.log(`  ✅ Scroll successful - found ${afterCount} links (+${afterCount - beforeCount})`);
+    } else {
+      // 滚动失败（位置未改变且数量未增加）
+      noChangeCount++;
+      console.log(`  ❌ Scroll failed - position unchanged (${noChangeCount}/${maxNoChangeAttempts})`);
     }
-
-    totalTitles = currentCount;
   }
+
+  console.log(`✅ Finished scrolling after ${totalAttempts} attempts (stopped due to ${noChangeCount >= maxNoChangeAttempts ? 'position unchanged' : 'max attempts'})`);
 
   // 阶段2：收集所有聊天标题
   console.log('📊 Phase 2: Collecting chat titles');
