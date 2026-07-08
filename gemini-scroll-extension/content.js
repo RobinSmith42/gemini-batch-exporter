@@ -1108,19 +1108,37 @@ async function autoExportAllChats() {
 
       console.log(`✅ Extracted ${extractResult.messages.length} messages`);
 
-      // 添加到导出数据
-      allChatsData.push({
+      // ============================================
+      // 立即导出这一个会话（参照外层插件）
+      // ============================================
+      const chatData = {
         title: extractResult.title,
         url: extractResult.url,
+        timestamp: new Date().toISOString(),
         messageCount: extractResult.messages.length,
-        messages: extractResult.messages,
-        exportIndex: i + 1
-      });
+        messages: extractResult.messages
+      };
+
+      // 生成文件名（清理标题中的特殊字符）
+      const cleanTitle = chatData.title
+        .replace(/[^\w\s\-一-龥]/g, '') // 只保留字母、数字、下划线、空格、连字符、中文
+        .replace(/\s+/g, '-')
+        .substring(0, 50); // 限制长度
+
+      const dateStr = new Date().toISOString().split('T')[0];
+      const filename = `gemini-export-${cleanTitle}-${dateStr}`;
+
+      console.log(`📥 Downloading: ${filename}.md`);
+
+      // 使用 Chrome downloads API 下载（参照外层插件）
+      await downloadSingleChatAsMarkdown(chatData, filename);
 
       exportedCount++;
 
+      console.log(`✅ Downloaded chat ${i + 1}/${titles.length}: "${chatData.title}"`);
+
       // 等待一段时间避免过快操作
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 800));
 
     } catch (error) {
       console.error(`❌ Error processing chat ${i + 1}:`, error);
@@ -1129,42 +1147,108 @@ async function autoExportAllChats() {
     }
   }
 
-  // 3. 生成合并的 Markdown 文件
-  if (allChatsData.length > 0) {
-    let allContent = `# Gemini 聊天批量导出\n\n`;
-    allContent += `> **导出时间:** ${new Date().toLocaleString()}\n`;
-    allContent += `> **总数:** ${allChatsData.length} 个会话\n`;
-    allContent += `> **成功:** ${exportedCount} 个\n`;
-    allContent += `> **失败:** ${failedCount} 个\n\n`;
-    allContent += `---\n\n`;
-
-    allChatsData.forEach((chatData, index) => {
-      allContent += generateMarkdownContent(chatData);
-
-      if (index < allChatsData.length - 1) {
-        allContent += `\n---\n\n---\n\n`;
-      }
-    });
-
-    // 发送内容给 popup 进行下载
-    return {
-      success: true,
-      message: `✅ 成功导出 ${exportedCount}/${titles.length} 个会话`,
-      exportedCount: exportedCount,
-      failedCount: failedCount,
-      totalChats: titles.length,
-      markdownContent: allContent,
-      chatsData: allChatsData
-    };
-  }
+  console.log(`\n✅ Batch export complete: ${exportedCount} success, ${failedCount} failed`);
 
   return {
-    success: false,
-    message: `❌ 没有成功导出任何会话`,
-    exportedCount: 0,
-    failedCount: failedCount,
-    totalChats: titles.length
+    success: true,
+    message: `✅ 批量导出完成！成功导出 ${exportedCount} 个会话，失败 ${failedCount} 个`,
+    totalChats: titles.length,
+    exportedCount: exportedCount,
+    failedCount: failedCount
   };
+}
+
+// ============================================
+// 下载单个会话为 Markdown（参照外层插件）
+// ============================================
+
+async function downloadSingleChatAsMarkdown(chatData, filename) {
+  return new Promise((resolve, reject) => {
+    try {
+      // 生成 Markdown 内容
+      let markdownContent = `# ${chatData.title || 'Gemini Chat'}\n\n`;
+      markdownContent += `> **导出时间:** ${new Date(chatData.timestamp).toLocaleString()}\n`;
+      markdownContent += `> **消息数量:** ${chatData.messages?.length || 0}\n`;
+      markdownContent += `> **URL:** [${chatData.url}](${chatData.url})\n\n`;
+      markdownContent += `---\n\n`;
+
+      if (chatData.messages && chatData.messages.length > 0) {
+        chatData.messages.forEach((message, msgIndex) => {
+          const role = message.role === 'user' ? '👤 **用户**' : '🤖 **Gemini**';
+
+          markdownContent += `## ${role}\n\n`;
+
+          let content = message.content || '';
+          content = content.replace(/\n{3,}/g, '\n\n').trim();
+
+          markdownContent += `${content}\n\n`;
+
+          if (msgIndex < chatData.messages.length - 1) {
+            markdownContent += `---\n\n`;
+          }
+        });
+      } else {
+        markdownContent += `*此会话中没有消息*\n\n`;
+      }
+
+      markdownContent += `\n---\n\n`;
+      markdownContent += `*导出自 Gemini Scroll Tester v1.0.3*\n`;
+
+      // 创建 Blob
+      const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const fullFilename = `${filename}.md`;
+
+      // 使用 Chrome downloads API（参照外层插件）
+      if (typeof chrome !== 'undefined' && chrome.downloads) {
+        chrome.downloads.download({
+          url: url,
+          filename: fullFilename,
+          saveAs: false
+        }, (downloadId) => {
+          if (chrome.runtime.lastError) {
+            console.error('Chrome download failed:', chrome.runtime.lastError);
+            // Fallback: 使用 a.click 方法
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fullFilename;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              resolve();
+            }, 100);
+          } else {
+            console.log('✅ Download started with ID:', downloadId);
+            setTimeout(() => {
+              URL.revokeObjectURL(url);
+              resolve();
+            }, 500);
+          }
+        });
+      } else {
+        // Fallback: 使用 a.click 方法
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fullFilename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          resolve();
+        }, 100);
+      }
+
+    } catch (error) {
+      console.error('Download error:', error);
+      reject(error);
+    }
+  });
 }
 
 // ============================================
