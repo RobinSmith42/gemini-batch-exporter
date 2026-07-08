@@ -1,7 +1,18 @@
 // Gemini Scroll Tester Extension - Content Script
-// 测试 Gemini 页面的各种滚动方法
+// 测试 Gemini 页面的各种滚动方法，支持断点续传
 
-console.log('🟢 Gemini Scroll Tester loaded');
+console.log('🟢 Gemini Scroll Tester v1.0.5 loaded');
+
+// ============================================
+// 全局变量 - 导出进度状态
+// ============================================
+
+let exportState = {
+  titles: [],           // 所有会话标题列表
+  currentIndex: 0,      // 当前正在处理的索引
+  exportedUrls: [],     // 已导出的会话 URL
+  isRunning: false      // 是否正在导出
+};
 
 // ============================================
 // 辅助函数
@@ -1046,35 +1057,114 @@ function generateMarkdownContent(chatData) {
 // ============================================
 
 async function autoExportAllChats() {
-  console.log('🚀 Starting automated batch export of all chats...');
+  console.log('🚀 Starting automated batch export with resume support...');
 
-  // 1. 获取所有聊天标题
-  const titlesResult = await getAllChatTitles();
+  // ============================================
+  // 1. 加载已导出的进度（断点续传）
+  // ============================================
+  let exportedUrls = [];
+  try {
+    const stored = await chrome.storage.local.get(['geminiExportedUrls', 'geminiExportTitles']);
+    exportedUrls = stored.geminiExportedUrls || [];
+    console.log(`📊 Found ${exportedUrls.length} previously exported chats`);
+
+    // 如果有之前缓存的标题，优先使用
+    if (stored.geminiExportTitles && stored.geminiExportTitles.length > 0) {
+      exportState.titles = stored.geminiExportTitles;
+      console.log(`📋 Using cached titles: ${exportState.titles.length} chats`);
+    }
+  } catch (e) {
+    console.log('⚠️ No previous export progress found, starting fresh');
+  }
+
+  // ============================================
+  // 2. 获取所有聊天标题（如果没有缓存）
+  // ============================================
+  if (exportState.titles.length === 0) {
+    const titlesResult = await getAllChatTitles();
 
   if (!titlesResult.success || titlesResult.titles.length === 0) {
+      return {
+        success: false,
+        message: '❌ 获取聊天标题失败或没有聊天',
+        exportedCount: 0,
+        totalChats: 0
+      };
+    }
+
+    exportState.titles = titlesResult.titles;
+
+    // 缓存标题列表
+    await chrome.storage.local.set({ geminiExportTitles: exportState.titles });
+    console.log(`📋 Cached ${exportState.titles.length} chat titles`);
+  }
+
+  const titles = exportState.titles;
+  console.log(`📋 Total chats: ${titles.length}, already exported: ${exportedUrls.length}`);
+
+  // ============================================
+  // 3. 找到第一个未导出的会话
+  // ============================================
+  let startIndex = 0;
+  for (let i = 0; i < titles.length; i++) {
+    if (!exportedUrls.includes(titles[i].href)) {
+      startIndex = i;
+      break;
+    }
+  }
+
+  console.log(`🎯 Starting from index ${startIndex}/${titles.length - 1}`);
+
+  if (startIndex >= titles.length || (exportedUrls.length === titles.length)) {
     return {
-      success: false,
-      message: '❌ 获取聊天标题失败或没有聊天',
-      exportedCount: 0,
-      totalChats: 0
+      success: true,
+      message: `✅ 所有会话已导出完成！共 ${titles.length} 个`,
+      totalChats: titles.length,
+      exportedCount: exportedUrls.length,
+      failedCount: 0
     };
   }
 
-  const titles = titlesResult.titles;
-  console.log(`📋 Found ${titles.length} chats to export`);
+  // ============================================
+  // 4. 循环导出未导出的会话
+  // ============================================
+  let exportedCount = exportedUrls.length;
+  let failedCount = 0;
+  exportState.isRunning = true;
+  exportState.currentIndex = startIndex;
 
   // 存储所有导出的聊天数据
   const allChatsData = [];
-  let exportedCount = 0;
-  let failedCount = 0;
 
   // 2. 循环进入每个会话并导出
-  for (let i = 0; i < titles.length; i++) {
+  for (let i = startIndex; i < titles.length; i++) {
+    // 检查是否被暂停
+    const pauseState = await chrome.storage.local.get(['geminiExportPaused']);
+    if (pauseState.geminiExportPaused) {
+      console.log('⏸ Export paused by user');
+      exportState.isRunning = false;
+      return {
+        success: true,
+        message: `⏸ 导出已暂停，已完成 ${exportedCount}/${titles.length} 个`,
+        totalChats: titles.length,
+        exportedCount: exportedCount,
+        failedCount: failedCount,
+        currentIndex: i
+      };
+    }
+
     const chat = titles[i];
     console.log(`\n🔄 Processing chat ${i + 1}/${titles.length}: "${chat.title}"`);
 
+    // 跳过已导出的会话
+    if (exportedUrls.includes(chat.href)) {
+      console.log(`⏭ Skipping already exported: "${chat.title}"`);
+      continue;
+    }
+
     try {
       // 更新当前索引
+      exportState.currentIndex = i;
       window.geminiCurrentChatIndex = i;
 
       // 进入会话
@@ -1133,9 +1223,19 @@ async function autoExportAllChats() {
       // 使用 Chrome downloads API 下载（参照外层插件）
       await downloadSingleChatAsMarkdown(chatData, filename);
 
+      // ============================================
+      // 保存进度到 storage（断点续传）
+      // ============================================
+      exportedUrls.push(chat.href);
       exportedCount++;
 
+      await chrome.storage.local.set({
+        geminiExportedUrls: exportedUrls,
+        geminiLastExportTime: Date.now()
+      });
+
       console.log(`✅ Downloaded chat ${i + 1}/${titles.length}: "${chatData.title}"`);
+      console.log(`💾 Progress saved: ${exportedCount}/${titles.length} exported`);
 
       // 等待一段时间避免过快操作
       await new Promise(resolve => setTimeout(resolve, 800));
@@ -1146,6 +1246,11 @@ async function autoExportAllChats() {
       continue;
     }
   }
+
+  // ============================================
+  // 5. 导出完成，清理状态
+  // ============================================
+  exportState.isRunning = false;
 
   console.log(`\n✅ Batch export complete: ${exportedCount} success, ${failedCount} failed`);
 

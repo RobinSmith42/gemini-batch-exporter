@@ -314,6 +314,28 @@ h3 {
   background-color: #7b1fa2;
 }
 
+.pause-btn {
+  background-color: #fbbc04;
+  color: #202124;
+  font-size: 14px;
+  padding: 12px;
+}
+
+.pause-btn:hover {
+  background-color: #e9a826;
+}
+
+.clear-btn {
+  background-color: #ea4335;
+  color: white;
+  font-size: 14px;
+  padding: 12px;
+}
+
+.clear-btn:hover {
+  background-color: #d33426;
+}
+
 /* Progress */
 .progress {
   margin-top: 12px;

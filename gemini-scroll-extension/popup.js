@@ -378,14 +378,61 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // ============================================
+  // 断点续传相关按钮
+  // ============================================
+
+  // 暂停导出
+  document.getElementById('pause-export')?.addEventListener('click', async () => {
+    try {
+      await chrome.storage.local.set({ geminiExportPaused: true });
+      const progressDiv = document.getElementById('export-progress');
+      progressDiv.innerHTML = '<div class="result-item error"><div class="message">⏸ 导出已暂停，点击"开始/继续导出"可继续</div></div>';
+    } catch (error) {
+      displayError('export-progress', '暂停失败: ' + error);
+    }
+  });
+
+  // 清除进度（重新开始）
+  document.getElementById('clear-progress')?.addEventListener('click', async () => {
+    try {
+      await chrome.storage.local.remove(['geminiExportedUrls', 'geminiExportTitles', 'geminiExportPaused', 'geminiLastExportTime']);
+
+      const progressDiv = document.getElementById('export-progress');
+      const resultDiv = document.getElementById('export-result');
+
+      progressDiv.innerHTML = '<div class="result-item success"><div class="message">🗑 进度已清除，可以重新开始导出</div></div>';
+      resultDiv.innerHTML = '<div class="placeholder">导出结果将在此显示</div>';
+
+      console.log('✅ Export progress cleared');
+    } catch (error) {
+      displayError('export-progress', '清除失败: ' + error);
+    }
+  });
+
   // 自动化批量导出所有会话
   document.getElementById('auto-export')?.addEventListener('click', async () => {
     try {
+      // 恢复暂停状态（如果之前暂停了）
+      await chrome.storage.local.set({ geminiExportPaused: false });
+
       // 显示开始状态
       const progressDiv = document.getElementById('export-progress');
       const resultDiv = document.getElementById('export-result');
 
-      progressDiv.innerHTML = '<div class="result-item success"><div class="message">🔄 开始自动化批量导出...</div></div>';
+      // 显示已导出的进度
+      const stored = await chrome.storage.local.get(['geminiExportedUrls', 'geminiExportTitles']);
+      const alreadyExported = stored.geminiExportedUrls?.length || 0;
+      const totalTitles = stored.geminiExportTitles?.length || 0;
+
+      if (alreadyExported > 0) {
+        progressDiv.innerHTML = `<div class="result-item success">
+          <div class="message">🔄 继续导出...（已导出 ${alreadyExported}/${totalTitles} 个）</div>
+        </div>`;
+      } else {
+        progressDiv.innerHTML = '<div class="result-item success"><div class="message">🔄 开始自动化批量导出...</div></div>';
+      }
+
       resultDiv.innerHTML = '<div class="placeholder">正在导出会话，每个会话将自动下载...</div>';
 
       const result = await sendMessageToContentScript('auto_export_all');

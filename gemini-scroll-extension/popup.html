@@ -66,10 +66,12 @@
 
     <!-- 自动化批量导出 -->
     <div class="section auto-section">
-      <h3>🤖 自动化批量导出</h3>
-      <button class="btn auto-btn" id="auto-export">🚀 自动导出所有会话</button>
+      <h3>🤖 自动化批量导出（支持断点续传）</h3>
+      <button class="btn auto-btn" id="auto-export">🚀 开始/继续导出</button>
+      <button class="btn pause-btn" id="pause-export">⏸ 暂停导出</button>
+      <button class="btn clear-btn" id="clear-progress">🗑 清除进度</button>
       <div class="progress" id="export-progress">
-        <div class="placeholder">一键自动获取、进入、导出所有会话</div>
+        <div class="placeholder">支持断点续传 - 页面断开后可继续未完成的导出</div>
       </div>
       <div class="result" id="export-result">
         <div class="placeholder">导出结果将在此显示</div>
