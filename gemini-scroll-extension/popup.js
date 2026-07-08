@@ -200,11 +200,58 @@ function saveTitlesToFile() {
 }
 
 // ============================================
+// 加载并显示已导出记录
+// ============================================
+
+async function loadAndDisplayExportHistory() {
+  try {
+    const stored = await chrome.storage.local.get(['geminiExportRecords']);
+    const records = stored.geminiExportRecords || [];
+
+    const historyDiv = document.getElementById('export-history');
+
+    if (records.length === 0) {
+      historyDiv.innerHTML = '<div class="placeholder">暂无已导出记录</div>';
+      return;
+    }
+
+    // 显示已导出记录列表
+    let html = `<div class="export-stats">
+      <div class="info-title">✅ 已导出记录 (${records.length} 个会话)</div>
+    </div>`;
+
+    html += `<div class="export-list">`;
+
+    records.forEach((record, index) => {
+      html += `<div class="export-item">
+        <span class="export-index">#${index + 1}</span>
+        <span class="export-title">${record.title || 'Unknown'}</span>
+        <span class="export-count">${record.messageCount || 0} 条消息</span>
+      </div>`;
+    });
+
+    html += '</div>';
+
+    historyDiv.innerHTML = html;
+
+    console.log(`📊 Loaded ${records.length} export records`);
+
+  } catch (error) {
+    console.error('Failed to load export history:', error);
+  }
+}
+
+// ============================================
 // 事件监听器
 // ============================================
 
 document.addEventListener('DOMContentLoaded', () => {
   console.log('Popup DOM loaded');
+
+  // ============================================
+  // 加载已导出记录并显示
+  // ============================================
+  loadAndDisplayExportHistory();
 
   // Sidebar 滚动方法
   document.getElementById('sidebar-1')?.addEventListener('click', async () => {
@@ -393,18 +440,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 清除进度（重新开始）
+  // 清除已导出记录（重新开始）
   document.getElementById('clear-progress')?.addEventListener('click', async () => {
     try {
-      await chrome.storage.local.remove(['geminiExportedUrls', 'geminiExportTitles', 'geminiExportPaused', 'geminiLastExportTime']);
+      await chrome.storage.local.remove(['geminiExportRecords', 'geminiExportPaused', 'geminiLastExportTime']);
 
+      const historyDiv = document.getElementById('export-history');
       const progressDiv = document.getElementById('export-progress');
       const resultDiv = document.getElementById('export-result');
 
-      progressDiv.innerHTML = '<div class="result-item success"><div class="message">🗑 进度已清除，可以重新开始导出</div></div>';
+      historyDiv.innerHTML = '<div class="placeholder">暂无已导出记录</div>';
+      progressDiv.innerHTML = '<div class="placeholder">已导出记录已清除，可以重新开始</div>';
       resultDiv.innerHTML = '<div class="placeholder">导出结果将在此显示</div>';
 
-      console.log('✅ Export progress cleared');
+      console.log('✅ Export records cleared');
     } catch (error) {
       displayError('export-progress', '清除失败: ' + error);
     }
@@ -420,14 +469,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const progressDiv = document.getElementById('export-progress');
       const resultDiv = document.getElementById('export-result');
 
-      // 显示已导出的进度
-      const stored = await chrome.storage.local.get(['geminiExportedUrls', 'geminiExportTitles']);
-      const alreadyExported = stored.geminiExportedUrls?.length || 0;
-      const totalTitles = stored.geminiExportTitles?.length || 0;
+      // 显示已导出的记录数量提示
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const alreadyExported = stored.geminiExportRecords?.length || 0;
 
       if (alreadyExported > 0) {
         progressDiv.innerHTML = `<div class="result-item success">
-          <div class="message">🔄 继续导出...（已导出 ${alreadyExported}/${totalTitles} 个）</div>
+          <div class="message">🔄 继续导出...（已跳过 ${alreadyExported} 个已导出的会话）</div>
         </div>`;
       } else {
         progressDiv.innerHTML = '<div class="result-item success"><div class="message">🔄 开始自动化批量导出...</div></div>';
@@ -436,6 +484,9 @@ document.addEventListener('DOMContentLoaded', () => {
       resultDiv.innerHTML = '<div class="placeholder">正在导出会话，每个会话将自动下载...</div>';
 
       const result = await sendMessageToContentScript('auto_export_all');
+
+      // 导出完成后刷新已导出记录显示
+      await loadAndDisplayExportHistory();
 
       // 显示结果
       if (result.success) {

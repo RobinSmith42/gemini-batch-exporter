@@ -69,10 +69,19 @@
       <h3>🤖 自动化批量导出（支持断点续传）</h3>
       <button class="btn auto-btn" id="auto-export">🚀 开始/继续导出</button>
       <button class="btn pause-btn" id="pause-export">⏸ 暂停导出</button>
-      <button class="btn clear-btn" id="clear-progress">🗑 清除进度</button>
-      <div class="progress" id="export-progress">
-        <div class="placeholder">支持断点续传 - 页面断开后可继续未完成的导出</div>
+      <button class="btn clear-btn" id="clear-progress">🗑 清除已导出记录</button>
+
+      <!-- 已导出记录显示 -->
+      <div class="result" id="export-history">
+        <div class="placeholder">已导出记录将在此显示</div>
       </div>
+
+      <!-- 导出进度 -->
+      <div class="progress" id="export-progress">
+        <div class="placeholder">点击按钮开始导出，已导出的会话将自动跳过</div>
+      </div>
+
+      <!-- 当前导出结果 -->
       <div class="result" id="export-result">
         <div class="placeholder">导出结果将在此显示</div>
       </div>
