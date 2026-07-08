@@ -286,6 +286,17 @@ h3 {
   background-color: #3367d6;
 }
 
+.enter-btn {
+  background-color: #34a853;
+  color: white;
+  font-size: 15px;
+  padding: 12px;
+}
+
+.enter-btn:hover {
+  background-color: #2d8b47;
+}
+
 /* Titles list */
 .titles-list {
   margin-top: 10px;

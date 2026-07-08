@@ -367,6 +367,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('save-titles')?.addEventListener('click', () => {
     saveTitlesToFile();
   });
+
+  // 进入下一个会话
+  document.getElementById('enter-chat')?.addEventListener('click', async () => {
+    try {
+      const result = await sendMessageToContentScript('enter_next_chat');
+      displayResult('titles-result', result);
+    } catch (error) {
+      displayError('titles-result', error);
+    }
+  });
 });
 
 console.log('Popup script ready');

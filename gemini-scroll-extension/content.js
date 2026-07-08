@@ -684,11 +684,167 @@ async function getAllChatTitles() {
   // 滚动回顶部
   sidebar.scrollTop = 0;
 
+  // 保存标题列表到全局变量，供后续导航使用
+  window.geminiCachedTitles = titles;
+
   return {
     success: true,
     message: `✅ 成功获取 ${titles.length} 个聊天标题`,
     total: titles.length,
     titles: titles
+  };
+}
+
+// ============================================
+// 进入会话并滚动加载完整对话
+// ============================================
+
+async function enterNextChat() {
+  console.log('🔗 Entering next chat...');
+
+  // 获取缓存的标题列表
+  if (!window.geminiCachedTitles || window.geminiCachedTitles.length === 0) {
+    return { success: false, message: '❌ 没有缓存的标题列表，请先获取聊天标题', currentIndex: 0 };
+  }
+
+  const titles = window.geminiCachedTitles;
+  const currentIndex = window.geminiCurrentChatIndex || 0;
+
+  if (currentIndex >= titles.length) {
+    return {
+      success: false,
+      message: '❌ 已经是最后一个会话了，共 ' + titles.length + ' 个会话',
+      currentIndex: currentIndex,
+      total: titles.length
+    };
+  }
+
+  const nextChat = titles[currentIndex];
+  console.log(`🔗 Opening chat ${currentIndex + 1}/${titles.length}: "${nextChat.title}"`);
+
+  try {
+    // 查找对应的链接元素并点击
+    const sidebar = findSidebarContainer();
+    if (!sidebar) {
+      return { success: false, message: '❌ 未找到侧边栏容器' };
+    }
+
+    // 查找链接元素
+    const chatLinks = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]');
+    let targetLink = null;
+
+    chatLinks.forEach(link => {
+      if (link.href === nextChat.href || link.href.includes(nextChat.href.split('/').pop())) {
+        targetLink = link;
+      }
+    });
+
+    if (!targetLink) {
+      console.warn('⚠️ Link element not found, trying direct navigation');
+      // 如果找不到链接元素，直接导航
+      window.location.href = nextChat.href;
+    } else {
+      // 点击链接进入会话
+      targetLink.click();
+      console.log('✅ Clicked chat link');
+    }
+
+    // 等待页面加载
+    await new Promise(resolve => setTimeout(resolve, 3000));
+
+    // 更新当前索引
+    window.geminiCurrentChatIndex = currentIndex + 1;
+
+    // 向上滚动加载完整对话
+    console.log('⬆️ Phase: Scrolling up to load full conversation');
+    const scrollResult = await scrollChatUpToLoadAll();
+
+    return {
+      success: true,
+      message: `✅ 已进入会话 ${currentIndex + 1}/${titles.length}: "${nextChat.title.substring(0, 30)}"`,
+      currentIndex: currentIndex + 1,
+      total: titles.length,
+      title: nextChat.title,
+      scrollResult: scrollResult
+    };
+
+  } catch (error) {
+    console.error('Error entering chat:', error);
+    return {
+      success: false,
+      message: '❌ 进入会话失败: ' + error.message,
+      currentIndex: currentIndex,
+      total: titles.length
+    };
+  }
+}
+
+// ============================================
+// 向上滚动加载完整对话
+// ============================================
+
+async function scrollChatUpToLoadAll() {
+  console.log('⬆️ Scrolling chat window up to load full conversation...');
+
+  const chatContainer = findChatContainer();
+
+  if (!chatContainer) {
+    return { success: false, message: '❌ 未找到聊天窗口容器' };
+  }
+
+  console.log('✓ Found chat container, starting to scroll up...');
+
+  // 先滚动到底部（确保最新消息已加载）
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+  await new Promise(resolve => setTimeout(resolve, 500));
+
+  // 然后向上滚动直到位置不变
+  let noChangeCount = 0;
+  const maxNoChangeAttempts = 5;
+  let totalAttempts = 0;
+  const maxTotalAttempts = 30;
+
+  while (noChangeCount < maxNoChangeAttempts && totalAttempts < maxTotalAttempts) {
+    totalAttempts++;
+    const beforePosition = chatContainer.scrollTop;
+
+    // 向上滚动（设置 scrollTop 为 0）
+    chatContainer.scrollTop = 0;
+
+    // 等待内容加载
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    const afterPosition = chatContainer.scrollTop;
+
+    // 检测滚动是否成功
+    const positionChanged = Math.abs(afterPosition - beforePosition) > 10;
+
+    console.log(`  Attempt ${totalAttempts}: scrollTop=${beforePosition}→${afterPosition} (${afterPosition - beforePosition}px)`);
+    console.log(`  Messages found: user-queries=${chatContainer.querySelectorAll('user-query, USER-QUERY').length}, model-responses=${chatContainer.querySelectorAll('model-response, MODEL-RESPONSE').length}`);
+
+    if (positionChanged) {
+      // 滚动成功，重置计数器
+      noChangeCount = 0;
+      console.log(`  ✅ Scroll successful`);
+    } else {
+      // 滚动失败（位置未改变）
+      noChangeCount++;
+      console.log(`  ❌ Scroll failed - position unchanged (${noChangeCount}/${maxNoChangeAttempts})`);
+    }
+  }
+
+  console.log(`✅ Finished scrolling up after ${totalAttempts} attempts`);
+
+  const userQueries = chatContainer.querySelectorAll('user-query, USER-QUERY');
+  const modelResponses = chatContainer.querySelectorAll('model-response, MODEL-RESPONSE');
+
+  return {
+    success: true,
+    message: `✅ 向上滚动完成，加载了 ${userQueries.length} 个用户消息和 ${modelResponses.length} 个回复`,
+    attempts: totalAttempts,
+    userQueries: userQueries.length,
+    modelResponses: modelResponses.length,
+    totalMessages: userQueries.length + modelResponses.length
   };
 }
 
@@ -761,6 +917,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // 获取所有聊天标题
       case 'get_all_titles':
         result = await getAllChatTitles();
+        break;
+
+      // 进入下一个会话并滚动加载
+      case 'enter_next_chat':
+        result = await enterNextChat();
+        break;
+
+      // 向上滚动加载完整对话
+      case 'scroll_chat_up':
+        result = await scrollChatUpToLoadAll();
         break;
 
       default:
