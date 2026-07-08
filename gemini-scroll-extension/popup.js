@@ -6,6 +6,7 @@ console.log('Popup script loaded');
 // 全局变量存储聊天标题
 // ============================================
 let cachedTitles = null;
+let cachedAllSessions = []; // 所有会话列表（用于导出状态管理）
 
 // ============================================
 // 辅助函数
@@ -197,6 +198,126 @@ function saveTitlesToFile() {
     displayError('titles-result', '保存文件失败: ' + error.message);
     console.error('Save error:', error);
   }
+}
+
+// ============================================
+// 会话导出状态管理功能
+// ============================================
+
+async function loadAndClassifySessions() {
+  try {
+    // 1. 获取所有标题
+    const result = await sendMessageToContentScript('get_all_titles');
+    if (!result.success || !result.titles) {
+      throw new Error('获取标题失败');
+    }
+
+    cachedAllSessions = result.titles.map((title, index) => ({
+      index: index + 1,
+      title: title.title,
+      url: title.href
+    }));
+
+    // 2. 加载已导出记录
+    const stored = await chrome.storage.local.get(['geminiExportRecords']);
+    const exportedRecords = stored.geminiExportRecords || [];
+    const exportedUrls = new Set(exportedRecords.map(r => r.url));
+
+    // 3. 分类
+    const exported = [];
+    const unexported = [];
+
+    cachedAllSessions.forEach(session => {
+      if (exportedUrls.has(session.url)) {
+        const record = exportedRecords.find(r => r.url === session.url);
+        session.messageCount = record?.messageCount || 0;
+        session.exportTime = record?.exportTime || null;
+        session.manuallyMarked = record?.manuallyMarked || false;
+        exported.push(session);
+      } else {
+        unexported.push(session);
+      }
+    });
+
+    // 4. 显示两个列表
+    displayExportedList(exported);
+    displayUnexportedList(unexported);
+
+    console.log(`📊 Loaded ${cachedAllSessions.length} sessions (${exported.length} exported, ${unexported.length} unexported)`);
+    return { exported, unexported };
+
+  } catch (error) {
+    console.error('Failed to load sessions:', error);
+    throw error;
+  }
+}
+
+function displayExportedList(exported) {
+  const scrollDiv = document.getElementById('exported-scroll');
+  document.getElementById('exported-count').textContent = `${exported.length}个`;
+
+  if (exported.length === 0) {
+    scrollDiv.innerHTML = '<div class="placeholder">暂无已导出的会话</div>';
+    return;
+  }
+
+  let html = '';
+  exported.forEach(session => {
+    const manualBadge = session.manuallyMarked ? ' <span style="color: #fbbc04;">[手动]</span>' : '';
+    html += `
+      <div class="session-item" data-url="${session.url}">
+        <input type="checkbox" class="session-checkbox" data-list="exported">
+        <span class="session-index">#${session.index}</span>
+        <span class="session-title">${session.title}${manualBadge}</span>
+        <span class="session-count">${session.messageCount}条</span>
+      </div>
+    `;
+  });
+
+  scrollDiv.innerHTML = html;
+
+  // 绑定 checkbox 变化事件
+  scrollDiv.querySelectorAll('.session-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedCount);
+  });
+}
+
+function displayUnexportedList(unexported) {
+  const scrollDiv = document.getElementById('unexported-scroll');
+  document.getElementById('unexported-count').textContent = `${unexported.length}个`;
+
+  if (unexported.length === 0) {
+    scrollDiv.innerHTML = '<div class="placeholder">所有会话已导出 ✅</div>';
+    return;
+  }
+
+  let html = '';
+  unexported.forEach(session => {
+    html += `
+      <div class="session-item" data-url="${session.url}">
+        <input type="checkbox" class="session-checkbox" data-list="unexported">
+        <span class="session-index">#${session.index}</span>
+        <span class="session-title">${session.title}</span>
+      </div>
+    `;
+  });
+
+  scrollDiv.innerHTML = html;
+
+  // 绑定 checkbox 变化事件
+  scrollDiv.querySelectorAll('.session-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedCount);
+  });
+}
+
+function updateSelectedCount() {
+  // 更新未导出列表的选择数量
+  const unexportedChecked = document.querySelectorAll('#unexported-scroll .session-checkbox:checked').length;
+  document.getElementById('selected-unexported').textContent = `已选择: ${unexportedChecked}个`;
+
+  // 更新已导出列表的选择数量
+  const exportedChecked = document.querySelectorAll('#exported-scroll .session-checkbox:checked').length;
+  document.getElementById('selected-exported').textContent = `已选择: ${exportedChecked}个`;
 }
 
 // ============================================
@@ -446,12 +567,146 @@ document.addEventListener('DOMContentLoaded', () => {
       await chrome.storage.local.remove(['geminiExportRecords', 'geminiExportPaused', 'geminiLastExportTime']);
 
       const historyDiv = document.getElementById('export-history');
+
+  // ============================================
+  // 会话导出状态管理相关按钮
+  // ============================================
+
+  // 加载会话列表
+  document.getElementById('load-sessions')?.addEventListener('click', async () => {
+    try {
+      await loadAndClassifySessions();
+    } catch (error) {
+      displayError('export-progress', '加载失败: ' + error);
+    }
+  });
+
+  // 未导出列表全选
+  document.getElementById('select-all-unexported')?.addEventListener('click', () => {
+    const checkboxes = document.querySelectorAll('#unexported-scroll .session-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    updateSelectedCount();
+
+    // 更新按钮文本
+    document.getElementById('select-all-unexported').textContent = allChecked ? '全选' : '取消全选';
+  });
+
+  // 已导出列表全选
+  document.getElementById('select-all-exported')?.addEventListener('click', () => {
+    const checkboxes = document.querySelectorAll('#exported-scroll .session-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    updateSelectedCount();
+
+    // 更新按钮文本
+    document.getElementById('select-all-exported').textContent = allChecked ? '全选' : '取消全选';
+  });
+
+  // 批量标记为已导出
+  document.getElementById('mark-exported')?.addEventListener('click', async () => {
+    const checkboxes = document.querySelectorAll('#unexported-scroll .session-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+      alert('请先选择要标记的会话');
+      return;
+    }
+
+    const selectedUrls = Array.from(checkboxes).map(cb =>
+      cb.closest('.session-item').dataset.url
+    );
+
+    try {
+      // 加载现有记录
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const records = stored.geminiExportRecords || [];
+
+      // 添加新记录
+      selectedUrls.forEach(url => {
+        const session = cachedAllSessions.find(s => s.url === url);
+
+        records.push({
+          url: url,
+          title: session.title,
+          messageCount: 0,
+          exportTime: new Date().toISOString(),
+          manuallyMarked: true
+        });
+      });
+
+      // 保存到 storage
+      await chrome.storage.local.set({ geminiExportRecords: records });
+
+      // 刷新显示
+      await loadAndClassifySessions();
+
+      // 刷新已导出记录显示
+      await loadAndDisplayExportHistory();
+
+      alert(`✅ 已标记 ${selectedUrls.length} 个会话为已导出`);
+
+    } catch (error) {
+      alert('标记失败: ' + error);
+    }
+  });
+
+  // 批量标记为未导出
+  document.getElementById('mark-unexported')?.addEventListener('click', async () => {
+    const checkboxes = document.querySelectorAll('#exported-scroll .session-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+      alert('请先选择要取消标记的会话');
+      return;
+    }
+
+    const selectedUrls = Array.from(checkboxes).map(cb =>
+      cb.closest('.session-item').dataset.url
+    );
+
+    try {
+      // 加载现有记录
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const records = stored.geminiExportRecords || [];
+
+      // 移除选中的记录
+      const newRecords = records.filter(r => !selectedUrls.includes(r.url));
+
+      // 保存到 storage
+      await chrome.storage.local.set({ geminiExportRecords: newRecords });
+
+      // 刷新显示
+      await loadAndClassifySessions();
+
+      // 刷新已导出记录显示
+      await loadAndDisplayExportHistory();
+
+      alert(`⏸ 已移除 ${selectedUrls.length} 个会话的导出标记`);
+
+    } catch (error) {
+      alert('移除失败: ' + error);
+    }
+  });
+
+  // 清除已导出记录按钮
+  document.getElementById('clear-progress')?.addEventListener('click', async () => {
+    try {
+      await chrome.storage.local.remove(['geminiExportRecords', 'geminiExportPaused', 'geminiLastExportTime']);
+
+      const historyDiv = document.getElementById('export-history');
       const progressDiv = document.getElementById('export-progress');
       const resultDiv = document.getElementById('export-result');
 
       historyDiv.innerHTML = '<div class="placeholder">暂无已导出记录</div>';
       progressDiv.innerHTML = '<div class="placeholder">已导出记录已清除，可以重新开始</div>';
       resultDiv.innerHTML = '<div class="placeholder">导出结果将在此显示</div>';
+
+      // 同时清除会话管理列表
+      document.getElementById('exported-scroll').innerHTML = '<div class="placeholder">加载后显示已导出的会话</div>';
+      document.getElementById('unexported-scroll').innerHTML = '<div class="placeholder">加载后显示未导出的会话</div>';
+      document.getElementById('exported-count').textContent = '0个';
+      document.getElementById('unexported-count').textContent = '0个';
 
       console.log('✅ Export records cleared');
     } catch (error) {

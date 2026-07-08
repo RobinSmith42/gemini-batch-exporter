@@ -297,6 +297,146 @@ h3 {
   background-color: #2d8b47;
 }
 
+/* Manage section */
+.manage-section {
+  border-left: 4px solid #00bcd4;
+}
+
+.manage-btn {
+  background-color: #00bcd4;
+  color: white;
+  font-size: 15px;
+  padding: 12px;
+}
+
+.manage-btn:hover {
+  background-color: #0097a7;
+}
+
+/* List header */
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  background-color: #e3f2fd;
+  border-radius: 4px 4px 0 0;
+  border: 1px solid #90caf9;
+}
+
+.list-header strong {
+  color: #1976d2;
+}
+
+.list-header span {
+  color: #666;
+  font-size: 13px;
+}
+
+/* List scroll */
+.list-scroll {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-top: none;
+  background-color: #fff;
+}
+
+/* Session item */
+.session-item {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.session-item:last-child {
+  border-bottom: none;
+}
+
+.session-item:hover {
+  background-color: #f5f5f5;
+}
+
+.session-checkbox {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.session-index {
+  color: #666;
+  font-size: 12px;
+  min-width: 30px;
+}
+
+.session-title {
+  flex-grow: 1;
+  color: #333;
+  font-size: 13px;
+}
+
+.session-count {
+  color: #999;
+  font-size: 12px;
+}
+
+/* List footer */
+.list-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  background-color: #f5f5f5;
+  border-radius: 0 0 4px 4px;
+  border: 1px solid #ddd;
+  border-top: none;
+}
+
+.list-footer span {
+  color: #666;
+  font-size: 13px;
+}
+
+/* Buttons */
+.btn-small {
+  padding: 4px 10px;
+  font-size: 12px;
+  background-color: #e8f0fe;
+  color: #1967d2;
+  border: 1px solid #d2e3fc;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-small:hover {
+  background-color: #d2e3fc;
+}
+
+.mark-btn {
+  background-color: #34a853;
+  color: white;
+  font-size: 13px;
+  padding: 8px;
+}
+
+.mark-btn:hover {
+  background-color: #2d8b47;
+}
+
+.unmark-btn {
+  background-color: #ea4335;
+  color: white;
+  font-size: 13px;
+  padding: 8px;
+}
+
+.unmark-btn:hover {
+  background-color: #d33426;
+}
+
 /* Auto section */
 .auto-section {
   border-left: 4px solid #9c27b0;
