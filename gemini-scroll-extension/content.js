@@ -849,6 +849,325 @@ async function scrollChatUpToLoadAll() {
 }
 
 // ============================================
+// 提取当前会话的完整消息内容
+// ============================================
+
+async function extractCurrentChatMessages() {
+  console.log('📝 Extracting current chat messages...');
+
+  const chatContainer = findChatContainer();
+  if (!chatContainer) {
+    return { success: false, message: '❌ 未找到聊天窗口容器', messages: [] };
+  }
+
+  // 收集所有消息
+  const messages = [];
+  const allElements = chatContainer.querySelectorAll('user-query, USER-QUERY, model-response, MODEL-RESPONSE');
+
+  allElements.forEach((el, index) => {
+    const tagName = el.tagName?.toLowerCase();
+    const isUserQuery = tagName === 'user-query';
+    const isModelResponse = tagName === 'model-response';
+
+    if (!isUserQuery && !isModelResponse) return;
+
+    let content = '';
+
+    if (isUserQuery) {
+      // 提取用户消息
+      const queryTextElements = el.querySelectorAll('.query-text-line, .query-text, p');
+      const seenTexts = new Set();
+
+      queryTextElements.forEach(textEl => {
+        const text = textEl.textContent?.trim();
+        if (text && !text.includes('Opens in a new window') && !seenTexts.has(text)) {
+          seenTexts.add(text);
+          content += text + ' ';
+        }
+      });
+
+      if (!content.trim()) {
+        content = el.textContent?.trim() || '';
+      }
+
+      content = content.trim().replace(/\s+/g, ' ');
+
+      if (content && content.length > 5) {
+        messages.push({
+          role: 'user',
+          content: content,
+          index: index,
+          word_count: content.split(/\s+/).length
+        });
+      }
+    } else if (isModelResponse) {
+      // 提取 AI 回复
+      const messageContent = el.querySelector('message-content, MESSAGE-CONTENT');
+      const markdownDiv = messageContent?.querySelector('.markdown');
+
+      if (markdownDiv) {
+        const processedElements = new Set();
+
+        const paragraphs = markdownDiv.querySelectorAll('p');
+        paragraphs.forEach(p => {
+          const text = p.textContent?.trim();
+          if (text && text.length > 5 && !processedElements.has(text)) {
+            processedElements.add(text);
+            content += text + '\n\n';
+          }
+        });
+
+        const listItems = markdownDiv.querySelectorAll('li');
+        if (listItems.length > 0) {
+          content += '\n';
+          listItems.forEach(li => {
+            const text = li.textContent?.trim();
+            if (text && text.length > 5 && !processedElements.has(text)) {
+              processedElements.add(text);
+              content += '• ' + text + '\n';
+            }
+          });
+        }
+
+        content = content
+          .replace(/\*\*(.*?)\*\*/g, '$1')
+          .replace(/\n\n+/g, '\n\n')
+          .trim();
+      }
+
+      if (!content || content.length < 20) {
+        content = el.textContent?.trim() || '';
+        content = content.replace(/\s+/g, ' ').trim();
+      }
+
+      if (content && content.length > 20) {
+        messages.push({
+          role: 'assistant',
+          content: content,
+          index: index,
+          word_count: content.split(/\s+/).length
+        });
+      }
+    }
+  });
+
+  // 去重：连续相同角色的消息，如果内容相似度>80%则跳过
+  const dedupedMessages = [];
+  for (let i = 0; i < messages.length; i++) {
+    const current = messages[i];
+    const prev = dedupedMessages.length > 0 ? dedupedMessages[dedupedMessages.length - 1] : null;
+
+    if (prev && prev.role === current.role) {
+      const similarity = calculateSimilarity(prev.content, current.content);
+      if (similarity > 0.8) {
+        console.log(`Skipping duplicate message: ${current.role}`);
+        continue;
+      }
+    }
+
+    dedupedMessages.push(current);
+  }
+
+  // 获取标题
+  let title = document.title || 'Gemini Chat';
+  if (title.includes('Gemini')) {
+    title = title.replace(/\s*[-–—]\s*Gemini.*$/, '').trim() || 'Gemini Chat';
+  }
+
+  console.log(`✅ Extracted ${dedupedMessages.length} messages from chat "${title}"`);
+
+  return {
+    success: true,
+    message: `✅ 提取了 ${dedupedMessages.length} 条消息`,
+    title: title,
+    url: window.location.href,
+    messages: dedupedMessages,
+    totalMessages: dedupedMessages.length
+  };
+}
+
+// ============================================
+// 计算文本相似度
+// ============================================
+
+function calculateSimilarity(text1, text2) {
+  if (!text1 || !text2) return 0;
+
+  const words1 = text1.toLowerCase().split(/\s+/).slice(0, 20);
+  const words2 = text2.toLowerCase().split(/\s+/).slice(0, 20);
+
+  const set1 = new Set(words1);
+  const set2 = new Set(words2);
+
+  const intersection = [...set1].filter(w => set2.has(w)).length;
+  const union = set1.size + set2.size - intersection;
+
+  return union > 0 ? intersection / union : 0;
+}
+
+// ============================================
+// 生成 Markdown 内容
+// ============================================
+
+function generateMarkdownContent(chatData) {
+  let content = `# ${chatData.title || 'Gemini Chat'}\n\n`;
+  content += `> **导出时间:** ${new Date().toLocaleString()}\n`;
+  content += `> **消息数量:** ${chatData.messages?.length || 0}\n`;
+  content += `> **URL:** [${chatData.url}](${chatData.url})\n\n`;
+  content += `---\n\n`;
+
+  if (chatData.messages && chatData.messages.length > 0) {
+    chatData.messages.forEach((message, msgIndex) => {
+      const role = message.role === 'user' ? '👤 **用户**' : '🤖 **Gemini**';
+
+      content += `## ${role}\n\n`;
+
+      let msgContent = message.content || '';
+      msgContent = msgContent.replace(/\n{3,}/g, '\n\n').trim();
+
+      content += `${msgContent}\n\n`;
+
+      if (msgIndex < chatData.messages.length - 1) {
+        content += `---\n\n`;
+      }
+    });
+  } else {
+    content += `*此会话中没有消息*\n\n`;
+  }
+
+  content += `\n---\n\n`;
+  content += `*导出自 Gemini Scroll Tester v1.0.2*\n`;
+
+  return content;
+}
+
+// ============================================
+// 自动化批量导出所有会话
+// ============================================
+
+async function autoExportAllChats() {
+  console.log('🚀 Starting automated batch export of all chats...');
+
+  // 1. 获取所有聊天标题
+  const titlesResult = await getAllChatTitles();
+
+  if (!titlesResult.success || titlesResult.titles.length === 0) {
+    return {
+      success: false,
+      message: '❌ 获取聊天标题失败或没有聊天',
+      exportedCount: 0,
+      totalChats: 0
+    };
+  }
+
+  const titles = titlesResult.titles;
+  console.log(`📋 Found ${titles.length} chats to export`);
+
+  // 存储所有导出的聊天数据
+  const allChatsData = [];
+  let exportedCount = 0;
+  let failedCount = 0;
+
+  // 2. 循环进入每个会话并导出
+  for (let i = 0; i < titles.length; i++) {
+    const chat = titles[i];
+    console.log(`\n🔄 Processing chat ${i + 1}/${titles.length}: "${chat.title}"`);
+
+    try {
+      // 更新当前索引
+      window.geminiCurrentChatIndex = i;
+
+      // 进入会话
+      const enterResult = await enterNextChat();
+
+      if (!enterResult.success) {
+        console.error(`❌ Failed to enter chat ${i + 1}`);
+        failedCount++;
+        continue;
+      }
+
+      console.log(`✅ Entered chat: "${chat.title}"`);
+
+      // 向上滚动加载完整对话
+      const scrollResult = await scrollChatUpToLoadAll();
+
+      if (!scrollResult.success) {
+        console.warn(`⚠️ Scroll failed, but continuing to extract`);
+      }
+
+      console.log(`📊 Loaded ${scrollResult.totalMessages || 0} messages`);
+
+      // 提取消息内容
+      const extractResult = await extractCurrentChatMessages();
+
+      if (!extractResult.success || extractResult.messages.length === 0) {
+        console.warn(`⚠️ No messages extracted from this chat`);
+        failedCount++;
+        continue;
+      }
+
+      console.log(`✅ Extracted ${extractResult.messages.length} messages`);
+
+      // 添加到导出数据
+      allChatsData.push({
+        title: extractResult.title,
+        url: extractResult.url,
+        messageCount: extractResult.messages.length,
+        messages: extractResult.messages,
+        exportIndex: i + 1
+      });
+
+      exportedCount++;
+
+      // 等待一段时间避免过快操作
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+    } catch (error) {
+      console.error(`❌ Error processing chat ${i + 1}:`, error);
+      failedCount++;
+      continue;
+    }
+  }
+
+  // 3. 生成合并的 Markdown 文件
+  if (allChatsData.length > 0) {
+    let allContent = `# Gemini 聊天批量导出\n\n`;
+    allContent += `> **导出时间:** ${new Date().toLocaleString()}\n`;
+    allContent += `> **总数:** ${allChatsData.length} 个会话\n`;
+    allContent += `> **成功:** ${exportedCount} 个\n`;
+    allContent += `> **失败:** ${failedCount} 个\n\n`;
+    allContent += `---\n\n`;
+
+    allChatsData.forEach((chatData, index) => {
+      allContent += generateMarkdownContent(chatData);
+
+      if (index < allChatsData.length - 1) {
+        allContent += `\n---\n\n---\n\n`;
+      }
+    });
+
+    // 发送内容给 popup 进行下载
+    return {
+      success: true,
+      message: `✅ 成功导出 ${exportedCount}/${titles.length} 个会话`,
+      exportedCount: exportedCount,
+      failedCount: failedCount,
+      totalChats: titles.length,
+      markdownContent: allContent,
+      chatsData: allChatsData
+    };
+  }
+
+  return {
+    success: false,
+    message: `❌ 没有成功导出任何会话`,
+    exportedCount: 0,
+    failedCount: failedCount,
+    totalChats: titles.length
+  };
+}
+
+// ============================================
 // Message Listener
 // ============================================
 
@@ -927,6 +1246,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // 向上滚动加载完整对话
       case 'scroll_chat_up':
         result = await scrollChatUpToLoadAll();
+        break;
+
+      // 提取当前会话消息
+      case 'extract_current_messages':
+        result = await extractCurrentChatMessages();
+        break;
+
+      // 自动化批量导出所有会话
+      case 'auto_export_all':
+        result = await autoExportAllChats();
         break;
 
       default:

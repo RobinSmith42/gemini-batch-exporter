@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 保存到本地文件
+  // 保存标题到本地
   document.getElementById('save-titles')?.addEventListener('click', () => {
     saveTitlesToFile();
   });
@@ -375,6 +375,84 @@ document.addEventListener('DOMContentLoaded', () => {
       displayResult('titles-result', result);
     } catch (error) {
       displayError('titles-result', error);
+    }
+  });
+
+  // 自动化批量导出所有会话
+  document.getElementById('auto-export')?.addEventListener('click', async () => {
+    try {
+      // 显示开始状态
+      const progressDiv = document.getElementById('export-progress');
+      progressDiv.innerHTML = '<div class="result-item success"><div class="message">🔄 开始自动化批量导出...</div></div>';
+
+      const result = await sendMessageToContentScript('auto_export_all');
+
+      // 显示进度
+      if (result.message) {
+        progressDiv.innerHTML = `<div class="result-item ${result.success ? 'success' : 'error'}">
+          <div class="message">${result.message}</div>
+        </div>`;
+      }
+
+      // 显示详细结果
+      if (result.success && result.markdownContent) {
+        // 创建下载
+        const dateStr = new Date().toISOString().split('T')[0];
+        const blob = new Blob([result.markdownContent], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gemini-all-chats-export-${dateStr}.md`;
+        a.style.display = 'none';
+
+        document.body.appendChild(a);
+        a.click();
+
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 100);
+
+        // 显示详细统计
+        const resultDiv = document.getElementById('export-result');
+        let html = `<div class="result-item success">
+          <div class="message">✅ 批量导出完成！</div>
+        </div>`;
+
+        html += `<div class="export-stats">
+          <div class="info-title">导出统计:</div>
+          <div class="info-item"><span>总数:</span> ${result.totalChats} 个会话</div>
+          <div class="info-item"><span>成功:</span> ${result.exportedCount} 个</div>
+          <div class="info-item"><span>失败:</span> ${result.failedCount} 个</div>
+          <div class="info-item"><span>文件名:</span> gemini-all-chats-export-${dateStr}.md</div>
+        </div>`;
+
+        // 显示导出的会话列表
+        if (result.chatsData && result.chatsData.length > 0) {
+          html += `<div class="export-list">
+            <div class="info-title">已导出的会话:</div>`;
+
+          result.chatsData.forEach((chat, index) => {
+            html += `<div class="export-item">
+              <span class="export-index">#${index + 1}</span>
+              <span class="export-title">${chat.title || 'Unknown'}</span>
+              <span class="export-count">${chat.messageCount} 条消息</span>
+            </div>`;
+          });
+
+          html += '</div>';
+        }
+
+        resultDiv.innerHTML = html;
+
+      } else {
+        displayError('export-result', result.message || '导出失败');
+      }
+
+    } catch (error) {
+      displayError('export-progress', error);
+      displayError('export-result', error);
     }
   });
 });

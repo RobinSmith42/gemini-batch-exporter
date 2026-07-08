@@ -297,6 +297,82 @@ h3 {
   background-color: #2d8b47;
 }
 
+/* Auto section */
+.auto-section {
+  border-left: 4px solid #9c27b0;
+}
+
+.auto-btn {
+  background-color: #9c27b0;
+  color: white;
+  font-size: 16px;
+  padding: 14px;
+  font-weight: 600;
+}
+
+.auto-btn:hover {
+  background-color: #7b1fa2;
+}
+
+/* Progress */
+.progress {
+  margin-top: 12px;
+  padding: 10px;
+  background-color: #f0f0f0;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+/* Export stats */
+.export-stats {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #e8f5e9;
+  border-radius: 4px;
+  border: 1px solid #c8e6c9;
+}
+
+/* Export list */
+.export-list {
+  margin-top: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 8px;
+  background-color: #fff;
+}
+
+.export-item {
+  padding: 6px 10px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export-item:last-child {
+  border-bottom: none;
+}
+
+.export-index {
+  font-weight: 600;
+  color: #9c27b0;
+  font-size: 12px;
+  min-width: 30px;
+}
+
+.export-title {
+  color: #333;
+  font-size: 13px;
+  flex-grow: 1;
+}
+
+.export-count {
+  color: #666;
+  font-size: 12px;
+}
+
 /* Titles list */
 .titles-list {
   margin-top: 10px;
