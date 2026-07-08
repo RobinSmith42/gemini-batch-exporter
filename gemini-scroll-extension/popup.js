@@ -561,13 +561,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 清除已导出记录（重新开始）
-  document.getElementById('clear-progress')?.addEventListener('click', async () => {
-    try {
-      await chrome.storage.local.remove(['geminiExportRecords', 'geminiExportPaused', 'geminiLastExportTime']);
-
-      const historyDiv = document.getElementById('export-history');
-
   // ============================================
   // 会话导出状态管理相关按钮
   // ============================================
