@@ -258,3 +258,74 @@ h3 {
 .result::-webkit-scrollbar-thumb:hover {
   background: #555;
 }
+
+/* Titles section */
+.titles-section {
+  border-left: 4px solid #ea4335;
+}
+
+.titles-btn {
+  background-color: #ea4335;
+  color: white;
+  font-size: 15px;
+  padding: 12px;
+}
+
+.titles-btn:hover {
+  background-color: #d33426;
+}
+
+.save-btn {
+  background-color: #4285f4;
+  color: white;
+  font-size: 15px;
+  padding: 12px;
+}
+
+.save-btn:hover {
+  background-color: #3367d6;
+}
+
+/* Titles list */
+.titles-list {
+  margin-top: 10px;
+}
+
+.titles-scroll {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 8px;
+  background-color: #fff;
+}
+
+.title-item {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.title-item:last-child {
+  border-bottom: none;
+}
+
+.title-index {
+  font-weight: 600;
+  color: #ea4335;
+  font-size: 12px;
+  min-width: 30px;
+}
+
+.title-text {
+  color: #333;
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.title-item:hover {
+  background-color: #f8f9fa;
+}

@@ -3,6 +3,11 @@
 console.log('Popup script loaded');
 
 // ============================================
+// 全局变量存储聊天标题
+// ============================================
+let cachedTitles = null;
+
+// ============================================
 // 辅助函数
 // ============================================
 
@@ -47,6 +52,24 @@ function displayResult(elementId, result) {
       <div class="info-item"><span>滚动后:</span> ${result.after}px</div>
       <div class="info-item"><span>变化量:</span> ${result.delta}px</div>
     </div>`;
+  }
+
+  // 如果是聊天标题列表，显示标题列表
+  if (result.titles && result.titles.length > 0) {
+    cachedTitles = result.titles; // 缓存标题数据
+
+    html += `<div class="titles-list">
+      <div class="info-title">聊天标题列表 (${result.titles.length} 个):</div>
+      <div class="titles-scroll">`;
+
+    result.titles.forEach((item, index) => {
+      html += `<div class="title-item">
+        <span class="title-index">#${item.index}</span>
+        <span class="title-text">${item.title}</span>
+      </div>`;
+    });
+
+    html += '</div></div>';
   }
 
   // 如果是 detect_all 结果，显示所有容器列表
@@ -111,6 +134,69 @@ async function sendMessageToContentScript(action) {
       });
     });
   });
+}
+
+// ============================================
+// 保存到本地文件
+// ============================================
+
+function saveTitlesToFile() {
+  if (!cachedTitles || cachedTitles.length === 0) {
+    displayError('titles-result', '没有可保存的标题数据，请先获取聊天标题');
+    return;
+  }
+
+  try {
+    // 准备数据
+    const timestamp = new Date().toISOString();
+    const dateStr = new Date().toISOString().split('T')[0];
+
+    // 创建内容 - TXT 格式
+    let content = `Gemini Chat Titles Export\n`;
+    content += `导出时间: ${new Date().toLocaleString()}\n`;
+    content += `总数: ${cachedTitles.length} 个聊天\n`;
+    content += `\n${'='.repeat(60)}\n\n`;
+
+    cachedTitles.forEach((item, index) => {
+      content += `${index + 1}. ${item.title}\n`;
+      content += `   URL: ${item.href}\n\n`;
+    });
+
+    content += `\n${'='.repeat(60)}\n`;
+    content += `导出完成\n`;
+
+    // 创建 Blob
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    // 创建下载链接
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gemini-chat-titles-${dateStr}.txt`;
+    a.style.display = 'none';
+
+    document.body.appendChild(a);
+    a.click();
+
+    // 清理
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 100);
+
+    // 显示成功消息
+    displayResult('titles-result', {
+      success: true,
+      message: `✅ 已保存 ${cachedTitles.length} 个标题到文件`,
+      titles: cachedTitles
+    });
+
+    console.log('✅ Titles saved to file');
+
+  } catch (error) {
+    displayError('titles-result', '保存文件失败: ' + error.message);
+    console.error('Save error:', error);
+  }
 }
 
 // ============================================
@@ -265,6 +351,21 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       displayError('info-output', error);
     }
+  });
+
+  // 获取聊天标题
+  document.getElementById('get-titles')?.addEventListener('click', async () => {
+    try {
+      const result = await sendMessageToContentScript('get_all_titles');
+      displayResult('titles-result', result);
+    } catch (error) {
+      displayError('titles-result', error);
+    }
+  });
+
+  // 保存到本地文件
+  document.getElementById('save-titles')?.addEventListener('click', () => {
+    saveTitlesToFile();
   });
 });
 

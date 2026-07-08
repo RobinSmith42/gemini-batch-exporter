@@ -561,6 +561,126 @@ function detectAllContainers() {
 }
 
 // ============================================
+// 获取所有聊天标题
+// ============================================
+
+async function getAllChatTitles() {
+  console.log('📋 Getting all chat titles from sidebar...');
+
+  const sidebar = findSidebarContainer();
+
+  if (!sidebar) {
+    return { success: false, message: '❌ 未找到侧边栏容器', titles: [] };
+  }
+
+  console.log('✓ Found sidebar, starting to scroll and collect titles...');
+
+  // 先滚动到底部加载所有聊天
+  const beforeScrollTop = sidebar.scrollTop;
+  let totalTitles = 0;
+  let round = 0;
+  const maxRounds = 15; // 最多滚动15轮
+
+  // 阶段1：向下滚动加载所有聊天
+  console.log('⬇️ Phase 1: Scrolling down to load all chats');
+
+  while (round < maxRounds) {
+    round++;
+    const prevCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
+
+    // 使用 scrollTop 方法向下滚动
+    sidebar.scrollTop = sidebar.scrollHeight;
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    const currentCount = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]').length;
+    console.log(`  Round ${round}: Found ${currentCount} chat links (+${currentCount - prevCount})`);
+
+    // 如果连续几轮没有新聊天，说明已经到底了
+    if (currentCount === prevCount && round > 3) {
+      console.log('✅ Reached bottom - no more chats loading');
+      break;
+    }
+
+    totalTitles = currentCount;
+  }
+
+  // 阶段2：收集所有聊天标题
+  console.log('📊 Phase 2: Collecting chat titles');
+
+  const chatItems = sidebar.querySelectorAll('a[href*="/app/"], a[href*="/chat/"]');
+  console.log(`📋 Total chat links found: ${chatItems.length}`);
+
+  const titles = [];
+  chatItems.forEach((item, index) => {
+    try {
+      // 提取标题文本
+      // 尝试多种方式获取标题
+      let title = '';
+
+      // 方法1: 查找标题元素
+      const titleElement = item.querySelector('[class*="title"], [class*="conversation-title"], span, div');
+      if (titleElement && titleElement.textContent) {
+        title = titleElement.textContent.trim();
+      }
+
+      // 方法2: 直接从链接元素获取
+      if (!title || title.length < 3) {
+        title = item.textContent.trim();
+      }
+
+      // 方法3: 查找所有文本节点
+      if (!title || title.length < 3) {
+        const textNodes = item.querySelectorAll('span, div');
+        for (const node of textNodes) {
+          const text = node.textContent.trim();
+          if (text && text.length > 3 && !text.includes('/app/') && !text.includes('/chat/')) {
+            title = text;
+            break;
+          }
+        }
+      }
+
+      // 清理标题
+      title = title
+        .replace(/\s+/g, ' ')
+        .replace(/\n+/g, '')
+        .substring(0, 150); // 限制长度
+
+      // 过滤无效标题
+      if (title && title.length > 3 &&
+          !title.match(/^(New|Start|Menu|Settings|Recent|Home|Create|Open)$/i) &&
+          !title.includes('Opens in a new window') &&
+          !title.includes('gemini.google.com')) {
+
+        titles.push({
+          index: index + 1,
+          title: title,
+          href: item.href
+        });
+
+        console.log(`  ✓ ${index + 1}: "${title.substring(0, 50)}"`);
+      } else {
+        console.log(`  ✗ Skipped: "${title.substring(0, 30)}" (invalid)`);
+      }
+    } catch (e) {
+      console.error(`  ✗ Error extracting title from item ${index}:`, e);
+    }
+  });
+
+  console.log(`✅ Collected ${titles.length} valid chat titles`);
+
+  // 滚动回顶部
+  sidebar.scrollTop = 0;
+
+  return {
+    success: true,
+    message: `✅ 成功获取 ${titles.length} 个聊天标题`,
+    total: titles.length,
+    titles: titles
+  };
+}
+
+// ============================================
 // Message Listener
 // ============================================
 
@@ -624,6 +744,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         break;
       case 'detect_all':
         result = detectAllContainers();
+        break;
+
+      // 获取所有聊天标题
+      case 'get_all_titles':
+        result = await getAllChatTitles();
         break;
 
       default:
