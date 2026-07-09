@@ -1,6 +1,6 @@
-# Gemini Chat Exporter
+# Gemini Batch Exporter
 
-一个功能强大的 Chrome Extension，用于导出所有 Gemini 聊天记录，支持断点续传和实时进度显示。
+一个功能强大的 Chrome Extension，用于批量导出所有 Gemini 聊天记录，支持断点续传和实时进度显示。
 
 ## ✨ 核心功能
 
@@ -25,12 +25,12 @@
 
 ## 🚀 安装方法
 
-1. 下载本文件夹（`gemini-chat-exporter`）
+1. 下载本文件夹（`gemini-batch-exporter`）
 2. 打开 Chrome 浏览器
 3. 进入扩展管理页面：`chrome://extensions/`
 4. 开启"开发者模式"（右上角）
 5. 点击"加载已解压的扩展程序"
-6. 选择 `gemini-chat-exporter` 文件夹
+6. 选择 `gemini-batch-exporter` 文件夹
 
 ## 📖 使用方法
 
@@ -70,7 +70,7 @@
 ## 📋 文件结构
 
 ```
-gemini-chat-exporter/
+gemini-batch-exporter/
 ├── manifest.json       # Extension 配置文件
 ├── content.js          # 内容脚本（核心导出逻辑）
 ├── popup.html          # Popup UI界面
@@ -125,6 +125,7 @@ gemini-chat-exporter/
 - ✅ 简化 UI：删除会话状态管理界面
 - ✅ 优化文件保存：直接保存到 Downloads 文件夹
 - ✅ 修复语法错误导致的脚本加载失败
+- ✅ 重命名为 Gemini Batch Exporter，强调批量导出功能
 
 ### v1.0.0 (2026-07-08)
 - ✅ 正式发布版本

@@ -1,7 +1,7 @@
-// Gemini Chat Exporter - Content Script
-// 导出所有 Gemini 聊天记录，支持断点续传和实时进度显示
+// Gemini Batch Exporter - Content Script
+// 批量导出所有 Gemini 聊天记录，支持断点续传和实时进度显示
 
-console.log('🟢 Gemini Chat Exporter v1.0.5 loaded');
+console.log('🟢 Gemini Batch Exporter v1.0.5 loaded');
 
 // ============================================
 // 全局变量 - 导出进度状态
@@ -1216,7 +1216,7 @@ function generateMarkdownContent(chatData) {
   }
 
   content += `\n---\n\n`;
-  content += `*导出自 Gemini Chat Exporter v1.0.5*\n`;
+  content += `*导出自 Gemini Batch Exporter v1.0.5*\n`;
 
   return content;
 }
@@ -1460,7 +1460,7 @@ async function downloadSingleChatAsMarkdown(chatData, filename) {
       }
 
       markdownContent += `\n---\n\n`;
-      markdownContent += `*导出自 Gemini Chat Exporter v1.0.5*\n`;
+      markdownContent += `*导出自 Gemini Batch Exporter v1.0.5*\n`;
 
       // 创建 Blob
       const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
@@ -1534,7 +1534,7 @@ async function downloadSingleChatAsJSON(chatData, filename) {
         messageCount: chatData.messages?.length || 0,
         messages: chatData.messages || [],
         metadata: {
-          exporter: 'Gemini Chat Exporter v1.0.5',
+          exporter: 'Gemini Batch Exporter v1.0.5',
           format: 'json'
         }
       };
@@ -1718,4 +1718,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // 保持消息通道打开，等待异步响应
 });
 
-console.log('✅ Gemini Chat Exporter ready');
+console.log('✅ Gemini Batch Exporter ready');

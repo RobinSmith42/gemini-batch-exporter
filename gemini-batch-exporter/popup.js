@@ -1,4 +1,4 @@
-// Gemini Chat Exporter - Popup Script
+// Gemini Batch Exporter - Popup Script
 
 console.log('Popup script loaded');
 
