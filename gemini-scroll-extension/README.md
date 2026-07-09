@@ -1,105 +1,145 @@
-# Gemini Scroll Tester Extension
+# Gemini Chat Exporter
 
-这是一个用于测试 Gemini 页面滚动方法并导出聊天标题的 Chrome Extension。
+一个功能强大的 Chrome Extension，用于导出所有 Gemini 聊天记录，支持断点续传和手动管理导出状态。
 
-## 功能
+## ✨ 核心功能
 
-- 测试 Sidebar（侧边栏）的多种滚动方法
-- 测试 Chat 窗口的多种滚动方法
-- 显示滚动容器的详细信息
-- 检测页面上所有可滚动的元素
-- **获取所有聊天标题并保存到本地文件**
+### 📋 会话导出状态管理
+- 分两个列表显示：已导出会话、未导出会话
+- 手动选择会话并批量标记导出状态
+- 支持全选/取消全选
+- 实时显示选择数量
 
-## 安装方法
+### 🤖 自动化批量导出
+- 一键自动导出所有未导出的会话
+- 支持断点续传 - 页面刷新后可继续未完成的导出
+- 自动跳过已标记的会话
+- 每个会话保存为独立的 Markdown 文件
+- 文件自动保存到 `Downloads/gemini-export/` 子文件夹
 
-1. 打开 Chrome 浏览器
-2. 进入扩展管理页面：`chrome://extensions/`
-3. 开启"开发者模式"（右上角）
-4. 点击"加载已解压的扩展程序"
-5. 选择 `gemini-scroll-extension` 目录
+### 💾 断点续传
+- 自动保存导出进度到浏览器 storage
+- 支持手动暂停和继续
+- 页面崩溃或刷新后可继续导出
+- 清除记录功能可重新开始
 
-## 使用方法
+## 🚀 安装方法
 
-1. 打开 Gemini 页面：https://gemini.google.com/app
-2. 点击浏览器工具栏中的扩展图标
-3. 在弹出的窗口中点击各个测试按钮
-4. 观察页面滚动效果
-5. 查看结果反馈（✅ 成功 / ❌ 失败）
+1. 下载本文件夹（`gemini-scroll-extension`）
+2. 打开 Chrome 浏览器
+3. 进入扩展管理页面：`chrome://extensions/`
+4. 开启"开发者模式"（右上角）
+5. 点击"加载已解压的扩展程序"
+6. 选择 `gemini-scroll-extension` 文件夹
 
-## 测试的滚动方法
+## 📖 使用方法
 
-### Sidebar 滚动方法
-1. **scrollTop** - 直接设置 scrollTop 属性（向下/向上） ✅ 已确认有效
-2. **scrollIntoView** - 使用 scrollIntoView API
-3. **wheel event** - 模拟滚轮事件
-4. **keyboard** - 模拟键盘按键（End/Home）
-5. **scrollTo** - 使用 scrollTo 方法
+### 基本流程
 
-### Chat 窗口滚动方法
-1. **scrollTop** - 直接设置 scrollTop 属性（向下/向上） ✅ 已确认有效
-2. **scrollIntoView** - 滚动到底部/顶部元素
-3. **wheel event** - 模拟滚轮事件
-4. **keyboard** - 模拟键盘按键（End/Home）
-5. **scrollBy** - 使用 scrollBy 方法
-6. **smooth scroll** - 使用 requestAnimationFrame 实现平滑滚动
+1. **打开 Gemini 页面**：https://gemini.google.com/app
+2. **点击扩展图标**，打开插件窗口
+3. **点击"加载会话列表"**，获取所有会话并分类显示
+4. **手动标记已导出的会话**（如果之前已导出部分会话）
+5. **点击"开始/继续导出"**，自动导出所有未导出的会话
 
-## 获取聊天标题功能
+### 手动标记流程
 
-### 使用步骤
-1. 点击 "📋 获取所有聊天标题" 按钮
-2. 扩展会自动滚动侧边栏加载所有聊天
-3. 提取所有聊天的真实标题（不是网页 ID）
-4. 在结果区域显示标题列表
-5. 点击 "💾 保存到本地文件" 按钮
-6. 标题将保存为 TXT 格式文件（例如：`gemini-chat-titles-2024-01-15.txt`）
+如果您已经导出了部分会话（例如前56个）：
 
-### 保存格式
-```
-Gemini Chat Titles Export
-导出时间: 2024-01-15 10:30:00
-总数: 50 个聊天
+1. 点击"🔄 加载会话列表"
+2. 在"未导出会话"列表中勾选已导出的会话
+3. 点击"✅ 批量标记为已导出"
+4. 点击"🚀 开始/继续导出"，自动从下一个未导出的会话开始
 
-============================================================
+### 断点续传
 
-1. 关于机器学习的讨论
-   URL: https://gemini.google.com/app/xxx
+- 导出过程中点击"⏸ 暂停导出"可暂停
+- 刷新页面后，点击"🚀 开始/继续导出"继续未完成的导出
+- 点击"🗑 清除已导出记录"可重置所有进度
 
-2. Python 编程问题
-   URL: https://gemini.google.com/app/yyy
+## 📁 文件保存
 
-...
-```
+- **保存位置**：`Downloads/gemini-export/`
+- **文件格式**：Markdown (.md)
+- **文件名**：`{会话标题}-{日期}.md`
 
-## 查看详细信息
+每个文件包含：
+- 会话标题和 URL
+- 导出时间和消息数量
+- 完整的对话记录（用户消息 + Gemini 回复）
 
-- 点击"显示容器信息"按钮查看当前滚动容器的详细信息
-- 点击"检测所有滚动容器"按钮查看页面上所有可滚动的元素
+## 🔧 技术特点
 
-## 调试
+- **Manifest V3**：使用最新的 Chrome Extension 标准
+- **自动滚动加载**：通过滚动加载完整对话历史
+- **消息去重**：自动过滤重复的连续消息
+- **存储优化**：使用 chrome.storage.local 保存进度
+- **下载 API**：使用 chrome.downloads 自动保存文件
 
-打开 Chrome DevTools (F12)，在 Console 中查看详细的执行日志。
-
-## 文件结构
+## 📋 文件结构
 
 ```
 gemini-scroll-extension/
 ├── manifest.json       # Extension 配置文件
-├── content.js          # 内容脚本（核心滚动逻辑）
+├── content.js          # 内容脚本（核心导出逻辑）
 ├── popup.html          # Popup UI界面
 ├── popup.js            # Popup UI逻辑
 ├── styles.css          # UI样式
 └── README.md           # 说明文档
 ```
 
-## 更新日志
+## 🐛 故障排除
 
-### v1.0.1
-- ✅ 新增：获取所有聊天标题功能
-- ✅ 新增：保存标题到本地 TXT 文件
-- ✅ 改进：使用 scrollTop 方法滚动侧边栏加载所有聊天
-- ✅ 改进：提取真实的 Gemini 标题（不是网页 ID）
+**问题：点击按钮没有反应**
+- 确保当前页面是 gemini.google.com
+- 刷新 Gemini 页面后重试
+- 检查浏览器控制台（F12）查看错误信息
 
-### v1.0.0
-- 初始版本
-- 测试 13 种滚动方法
-- 确认 scrollTop 方法有效
+**问题：下载失败**
+- 检查浏览器是否阻止了下载
+- 确保 Downloads 文件夹可写
+- 查看控制台的错误日志
+
+**问题：会话列表加载不完整**
+- 点击"清除已导出记录"重置进度
+- 刷新 Gemini 页面后重新加载
+
+## 📊 数据说明
+
+### 存储的数据
+
+插件使用 `chrome.storage.local` 存储以下数据：
+
+- `geminiExportRecords`：已导出的会话记录数组
+- `geminiExportPaused`：是否暂停导出
+- `geminiLastExportTime`：最后导出时间
+
+### 导出记录格式
+
+```javascript
+{
+  url: 'https://gemini.google.com/app/xxx',
+  title: '会话标题',
+  messageCount: 20,      // 消息数量
+  exportTime: '2026-07-08T10:30:00Z',
+  manuallyMarked: true   // 是否手动标记
+}
+```
+
+## 📝 更新日志
+
+### v1.0.0 (2026-07-08)
+- ✅ 正式发布版本
+- ✅ 会话导出状态管理功能
+- ✅ 批量标记已导出/未导出
+- ✅ 自动化批量导出
+- ✅ 断点续传支持
+- ✅ 文件保存到子文件夹
+
+## 📄 许可证
+
+MIT License
+
+## 🤝 贡献
+
+欢迎提交 Issue 和 Pull Request！

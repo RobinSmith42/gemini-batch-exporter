@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Gemini Scroll Tester",
-  "version": "1.0.8",
-  "description": "Test scroll methods on Gemini pages and export chat titles with resume support",
+  "name": "Gemini Chat Exporter",
+  "version": "1.0.0",
+  "description": "Export all Gemini chats with full conversation history and resume support",
   "permissions": [
     "activeTab",
     "scripting",
@@ -21,6 +21,6 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Test Gemini Scroll"
+    "default_title": "Export Gemini Chats"
   }
 }

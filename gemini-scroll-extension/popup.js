@@ -374,88 +374,230 @@ document.addEventListener('DOMContentLoaded', () => {
   // ============================================
   loadAndDisplayExportHistory();
 
-  // Sidebar 滚动方法
-  document.getElementById('sidebar-1')?.addEventListener('click', async () => {
+  // ============================================
+  // 会话导出状态管理相关按钮
+  // ============================================
+
+  // 加载会话列表
+  document.getElementById('load-sessions')?.addEventListener('click', async () => {
     try {
-      const result = await sendMessageToContentScript('sidebar_scrollTop_down');
-      displayResult('sidebar-result', result);
+      await loadAndClassifySessions();
     } catch (error) {
-      displayError('sidebar-result', error);
+      displayError('export-progress', '加载失败: ' + error);
     }
   });
 
-  document.getElementById('sidebar-1b')?.addEventListener('click', async () => {
+  // 未导出列表全选
+  document.getElementById('select-all-unexported')?.addEventListener('click', () => {
+    const checkboxes = document.querySelectorAll('#unexported-scroll .session-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    updateSelectedCount();
+
+    // 更新按钮文本
+    document.getElementById('select-all-unexported').textContent = allChecked ? '全选' : '取消全选';
+  });
+
+  // 已导出列表全选
+  document.getElementById('select-all-exported')?.addEventListener('click', () => {
+    const checkboxes = document.querySelectorAll('#exported-scroll .session-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    updateSelectedCount();
+
+    // 更新按钮文本
+    document.getElementById('select-all-exported').textContent = allChecked ? '全选' : '取消全选';
+  });
+
+  // 批量标记为已导出
+  document.getElementById('mark-exported')?.addEventListener('click', async () => {
+    const checkboxes = document.querySelectorAll('#unexported-scroll .session-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+      alert('请先选择要标记的会话');
+      return;
+    }
+
+    const selectedUrls = Array.from(checkboxes).map(cb =>
+      cb.closest('.session-item').dataset.url
+    );
+
     try {
-      const result = await sendMessageToContentScript('sidebar_scrollTop_up');
-      displayResult('sidebar-result', result);
+      // 加载现有记录
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const records = stored.geminiExportRecords || [];
+
+      // 添加新记录
+      selectedUrls.forEach(url => {
+        const session = cachedAllSessions.find(s => s.url === url);
+
+        records.push({
+          url: url,
+          title: session.title,
+          messageCount: 0,
+          exportTime: new Date().toISOString(),
+          manuallyMarked: true
+        });
+      });
+
+      // 保存到 storage
+      await chrome.storage.local.set({ geminiExportRecords: records });
+
+      // 刷新显示
+      await loadAndClassifySessions();
+
+      // 刷新已导出记录显示
+      await loadAndDisplayExportHistory();
+
+      alert(`✅ 已标记 ${selectedUrls.length} 个会话为已导出`);
+
     } catch (error) {
-      displayError('sidebar-result', error);
+      alert('标记失败: ' + error);
     }
   });
 
-  document.getElementById('sidebar-2')?.addEventListener('click', async () => {
+  // 批量标记为未导出
+  document.getElementById('mark-unexported')?.addEventListener('click', async () => {
+    const checkboxes = document.querySelectorAll('#exported-scroll .session-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+      alert('请先选择要取消标记的会话');
+      return;
+    }
+
+    const selectedUrls = Array.from(checkboxes).map(cb =>
+      cb.closest('.session-item').dataset.url
+    );
+
     try {
-      const result = await sendMessageToContentScript('sidebar_scrollIntoView');
-      displayResult('sidebar-result', result);
+      // 加载现有记录
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const records = stored.geminiExportRecords || [];
+
+      // 移除选中的记录
+      const newRecords = records.filter(r => !selectedUrls.includes(r.url));
+
+      // 保存到 storage
+      await chrome.storage.local.set({ geminiExportRecords: newRecords });
+
+      // 刷新显示
+      await loadAndClassifySessions();
+
+      // 刷新已导出记录显示
+      await loadAndDisplayExportHistory();
+
+      alert(`⏸ 已移除 ${selectedUrls.length} 个会话的导出标记`);
+
     } catch (error) {
-      displayError('sidebar-result', error);
+      alert('移除失败: ' + error);
     }
   });
 
-  document.getElementById('sidebar-3')?.addEventListener('click', async () => {
+  // ============================================
+  // 断点续传相关按钮
+  // ============================================
+
+  // 暂停导出
+  document.getElementById('pause-export')?.addEventListener('click', async () => {
     try {
-      const result = await sendMessageToContentScript('sidebar_wheel_event');
-      displayResult('sidebar-result', result);
+      await chrome.storage.local.set({ geminiExportPaused: true });
+      const progressDiv = document.getElementById('export-progress');
+      progressDiv.innerHTML = '<div class="result-item error"><div class="message">⏸ 导出已暂停，点击"开始/继续导出"可继续</div></div>';
     } catch (error) {
-      displayError('sidebar-result', error);
+      displayError('export-progress', '暂停失败: ' + error);
     }
   });
 
-  document.getElementById('sidebar-4')?.addEventListener('click', async () => {
+  // 清除已导出记录按钮
+  document.getElementById('clear-progress')?.addEventListener('click', async () => {
     try {
-      const result = await sendMessageToContentScript('sidebar_keyboard');
-      displayResult('sidebar-result', result);
+      await chrome.storage.local.remove(['geminiExportRecords', 'geminiExportPaused', 'geminiLastExportTime']);
+
+      const historyDiv = document.getElementById('export-history');
+      const progressDiv = document.getElementById('export-progress');
+      const resultDiv = document.getElementById('export-result');
+
+      historyDiv.innerHTML = '<div class="placeholder">暂无已导出记录</div>';
+      progressDiv.innerHTML = '<div class="placeholder">已导出记录已清除，可以重新开始</div>';
+      resultDiv.innerHTML = '<div class="placeholder">导出结果将在此显示</div>';
+
+      // 同时清除会话管理列表
+      document.getElementById('exported-scroll').innerHTML = '<div class="placeholder">加载后显示已导出的会话</div>';
+      document.getElementById('unexported-scroll').innerHTML = '<div class="placeholder">加载后显示未导出的会话</div>';
+      document.getElementById('exported-count').textContent = '0个';
+      document.getElementById('unexported-count').textContent = '0个';
+
+      console.log('✅ Export records cleared');
     } catch (error) {
-      displayError('sidebar-result', error);
+      displayError('export-progress', '清除失败: ' + error);
     }
   });
 
-  document.getElementById('sidebar-5')?.addEventListener('click', async () => {
+  // 自动化批量导出所有会话
+  document.getElementById('auto-export')?.addEventListener('click', async () => {
     try {
-      const result = await sendMessageToContentScript('sidebar_scrollTo');
-      displayResult('sidebar-result', result);
-    } catch (error) {
-      displayError('sidebar-result', error);
-    }
-  });
+      // 恢复暂停状态（如果之前暂停了）
+      await chrome.storage.local.set({ geminiExportPaused: false });
 
-  document.getElementById('sidebar-info')?.addEventListener('click', async () => {
-    try {
-      const result = await sendMessageToContentScript('sidebar_info');
-      displayResult('sidebar-result', result);
-    } catch (error) {
-      displayError('sidebar-result', error);
-    }
-  });
+      // 显示开始状态
+      const progressDiv = document.getElementById('export-progress');
+      const resultDiv = document.getElementById('export-result');
 
-  // Chat 滚动方法
-  document.getElementById('chat-1')?.addEventListener('click', async () => {
-    try {
-      const result = await sendMessageToContentScript('chat_scrollTop_down');
-      displayResult('chat-result', result);
-    } catch (error) {
-      displayError('chat-result', error);
-    }
-  });
+      // 显示已导出的记录数量提示
+      const stored = await chrome.storage.local.get(['geminiExportRecords']);
+      const alreadyExported = stored.geminiExportRecords?.length || 0;
 
-  document.getElementById('chat-1b')?.addEventListener('click', async () => {
-    try {
-      const result = await sendMessageToContentScript('chat_scrollTop_up');
-      displayResult('chat-result', result);
+      if (alreadyExported > 0) {
+        progressDiv.innerHTML = `<div class="result-item success">
+          <div class="message">🔄 继续导出...（已跳过 ${alreadyExported} 个已导出的会话）</div>
+        </div>`;
+      } else {
+        progressDiv.innerHTML = '<div class="result-item success"><div class="message">🔄 开始自动化批量导出...</div></div>';
+      }
+
+      resultDiv.innerHTML = '<div class="placeholder">正在导出会话，每个会话将自动下载...</div>';
+
+      const result = await sendMessageToContentScript('auto_export_all');
+
+      // 导出完成后刷新已导出记录显示
+      await loadAndDisplayExportHistory();
+
+      // 显示结果
+      if (result.success) {
+        progressDiv.innerHTML = `<div class="result-item success">
+          <div class="message">${result.message}</div>
+        </div>`;
+
+        // 显示详细统计
+        let html = `<div class="result-item success">
+          <div class="message">✅ 批量导出完成！</div>
+        </div>`;
+
+        html += `<div class="export-stats">
+          <div class="info-title">导出统计:</div>
+          <div class="info-item"><span>总数:</span> ${result.totalChats} 个会话</div>
+          <div class="info-item"><span>成功:</span> ${result.exportedCount} 个</div>
+          <div class="info-item"><span>失败:</span> ${result.failedCount} 个</div>
+          <div class="info-item"><span>保存位置:</span> Downloads/gemini-export/</div>
+        </div>`;
+
+        resultDiv.innerHTML = html;
+
+      } else {
+        displayError('export-progress', result.message || '导出失败');
+        displayError('export-result', result.message || '导出失败');
+      }
+
     } catch (error) {
-      displayError('chat-result', error);
+      displayError('export-progress', error);
+      displayError('export-result', error);
     }
   });
+});
+
+console.log('Popup script ready');
 
   document.getElementById('chat-2')?.addEventListener('click', async () => {
     try {
