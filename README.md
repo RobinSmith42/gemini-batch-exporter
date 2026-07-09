@@ -165,7 +165,7 @@ This extension is not affiliated with Google or the Gemini AI service. It's an i
   - Use relative URLs `/app/{chatId}` instead of absolute URLs
 - **Unified Chat IDs**
   - All chat IDs now come from real Gemini URLs (no sidebar-chat-X fallback)
-  - File names: `gemini-export-{filename}-{date}.md/json`
+  - File names: `gemini-export/{filename}-{date}.md/json`
 - **Improved Scrolling**
   - 5 rounds of PageUp/Home keyboard events for history loading
   - Each round: 10 scroll attempts with 1500ms wait

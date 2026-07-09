@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini Scroll Tester",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Test scroll methods on Gemini pages and export chat titles with resume support",
   "permissions": [
     "activeTab",

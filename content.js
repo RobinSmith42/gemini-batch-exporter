@@ -788,7 +788,7 @@ async function downloadAsJSON(data, filename) {
       const blob = new Blob([jsonString], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
 
-      const fullFilename = `gemini-export-${filename}-${new Date().toISOString().split('T')[0]}.json`;
+      const fullFilename = `gemini-export/${filename}-${new Date().toISOString().split('T')[0]}.json`;
       console.log('📥 Downloading JSON:', fullFilename);
 
       // Try Chrome downloads API first
@@ -925,7 +925,7 @@ async function downloadAsMarkdown(data, filename) {
       const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
 
-      const fullFilename = `gemini-export-${filename}-${new Date().toISOString().split('T')[0]}.md`;
+      const fullFilename = `gemini-export/${filename}-${new Date().toISOString().split('T')[0]}.md`;
       console.log('📥 Downloading Markdown:', fullFilename);
 
       // Try Chrome downloads API first
@@ -1286,7 +1286,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
       content += `*Exported with Gemini Chat Exporter v1.5.4*\n`;
 
       mimeType = 'text/markdown;charset=utf-8';
-      filename = `gemini-export-gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.md`;
+      filename = `gemini-export/gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.md`;
     } else {
       // JSON format
       const exportData = {
@@ -1300,7 +1300,7 @@ async function downloadSingleChat(chatData, chatId, format = 'markdown') {
 
       content = JSON.stringify(exportData, null, 2);
       mimeType = 'application/json';
-      filename = `gemini-export-gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.json`;
+      filename = `gemini-export/gemini-chat-${chatId}-${new Date().toISOString().split('T')[0]}.json`;
     }
 
     const blob = new Blob([content], { type: mimeType });
