@@ -37,9 +37,9 @@
 2. 打开插件 
 3. 选择导出格式
 4. 加载所有会话标题（侧边栏会开始滚动，如果会话较多可能需要等待若干分钟）
-![alt text](image.png)
+![alt text](readme_img/image.png)
 5. 加载完成后，点击开始/继续导出，会话记录会被导出至chrome 的下载页面
-![alt text](image-1.png)
+![alt text](readme_img/image-1.png)
 
 ## 浏览器支持
 仅在 chrome 测试，理论上适用于 chrome 内核浏览器
