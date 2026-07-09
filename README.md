@@ -3,9 +3,12 @@
 
 这个仓库主要参考了 [Louisjo/gemini-chat-exporter](https://github.com/Louisjo/gemini-chat-exporter)，但这个插件因为 gemini 页面更新已经无法使用
 ## 特性
-1. 支持导出 Json 和 Markdown 格式
-2. 稳定的断点传输
-
+1. 稳定、批量导出
+2. 支持导出 Json 和 Markdown 格式
+3. 稳定的断点传输
+仅支持导出文本
+### 尚不支持
+❌️ 图像等其他文件
 
 ## 安装
 
