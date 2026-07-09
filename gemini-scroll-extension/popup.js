@@ -369,21 +369,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 保存标题到本地
-  document.getElementById('save-titles')?.addEventListener('click', () => {
-    saveTitlesToFile();
-  });
-
-  // 进入下一个会话
-  document.getElementById('enter-chat')?.addEventListener('click', async () => {
-    try {
-      const result = await sendMessageToContentScript('enter_next_chat');
-      displayResult('titles-result', result);
-    } catch (error) {
-      displayError('titles-result', error);
-    }
-  });
-
   // ============================================
   // 断点续传相关按钮
   // ============================================
@@ -463,7 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="info-item"><span>总数:</span> ${result.totalChats} 个会话</div>
           <div class="info-item"><span>成功:</span> ${result.exportedCount} 个</div>
           <div class="info-item"><span>失败:</span> ${result.failedCount} 个</div>
-          <div class="info-item"><span>保存位置:</span> Downloads/gemini-export/</div>
+          <div class="info-item"><span>保存位置:</span> Downloads/ 文件夹</div>
         </div>`;
 
         resultDiv.innerHTML = html;

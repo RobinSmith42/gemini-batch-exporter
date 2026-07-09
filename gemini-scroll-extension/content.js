@@ -1367,7 +1367,7 @@ async function autoExportAllChats() {
         .substring(0, 50); // 限制长度
 
       const dateStr = new Date().toISOString().split('T')[0];
-      const filename = `gemini-export/${cleanTitle}-${dateStr}`;
+      const filename = `${cleanTitle}-${dateStr}`;
 
       // 根据设置选择下载格式
       if (settings.format === 'json') {
