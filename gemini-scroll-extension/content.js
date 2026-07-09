@@ -1693,7 +1693,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const settings = await loadSettings();
         if (settings.enablePanel) {
           await createFloatingPanel();
-          floatingPanel?.style.display = 'block';
+          if (floatingPanel) {
+            floatingPanel.style.display = 'block';
+          }
         } else if (floatingPanel) {
           floatingPanel.style.display = 'none';
         }
