@@ -10,41 +10,36 @@
   <div class="container">
     <h2>📤 Gemini Chat Exporter</h2>
 
-    <!-- 会话导出状态管理 -->
-    <div class="section manage-section">
-      <h3>📋 会话导出状态管理</h3>
-      <button class="btn manage-btn" id="load-sessions">🔄 加载会话列表</button>
-
-      <!-- 未导出列表 -->
-      <div class="result" id="unexported-list">
-        <div class="list-header">
-          <strong>【未导出会话】</strong>
-          <span id="unexported-count">0个</span>
-          <button class="btn-small" id="select-all-unexported">全选</button>
-        </div>
-        <div class="list-scroll" id="unexported-scroll">
-          <div class="placeholder">加载后显示未导出的会话</div>
-        </div>
-        <div class="list-footer">
-          <span id="selected-unexported">已选择: 0个</span>
-          <button class="btn mark-btn" id="mark-exported">✅ 批量标记为已导出</button>
-        </div>
+    <!-- 导出设置 -->
+    <div class="section settings-section">
+      <h3>⚙️ 导出设置</h3>
+      <div class="settings-item">
+        <label for="export-format">导出格式：</label>
+        <select id="export-format">
+          <option value="markdown">Markdown (.md)</option>
+          <option value="json">JSON (.json)</option>
+        </select>
       </div>
+      <div class="settings-item">
+        <label>
+          <input type="checkbox" id="enable-panel" checked>
+          启用页面悬浮面板（实时显示导出进度）
+        </label>
+      </div>
+      <button class="btn settings-btn" id="save-settings">💾 保存设置</button>
+      <div class="settings-status" id="settings-status"></div>
+    </div>
 
-      <!-- 已导出列表 -->
-      <div class="result" id="exported-list">
-        <div class="list-header">
-          <strong>【已导出会话】</strong>
-          <span id="exported-count">0个</span>
-          <button class="btn-small" id="select-all-exported">全选</button>
-        </div>
-        <div class="list-scroll" id="exported-scroll">
-          <div class="placeholder">加载后显示已导出的会话</div>
-        </div>
-        <div class="list-footer">
-          <span id="selected-exported">已选择: 0个</span>
-          <button class="btn unmark-btn" id="mark-unexported">⏸ 批量标记为未导出</button>
-        </div>
+    <!-- 测试功能：加载会话列表 -->
+    <div class="section debug-section">
+      <h3>🧪 加载会话列表</h3>
+      <button class="btn debug-btn" id="get-titles">🔄 加载所有会话标题</button>
+      <button class="btn debug-btn" id="save-titles">💾 保存标题列表</button>
+      <button class="btn debug-btn" id="enter-chat">➡️ 进入下一个会话</button>
+
+      <!-- 会话标题列表 -->
+      <div class="result" id="titles-result">
+        <div class="placeholder">加载后显示会话标题列表</div>
       </div>
     </div>
 
@@ -76,10 +71,11 @@
       <p>💡 使用说明：</p>
       <ul>
         <li>打开 Gemini 页面 (<a href="https://gemini.google.com/app" target="_blank">gemini.google.com</a>)</li>
-        <li>点击"加载会话列表"获取所有会话</li>
-        <li>手动标记已导出的会话，或点击"开始导出"自动导出</li>
+        <li>点击"加载所有会话标题"获取会话列表</li>
+        <li>点击"开始/继续导出"自动导出所有会话</li>
         <li>支持断点续传 - 页面刷新后可继续未完成的导出</li>
         <li>📁 文件保存位置：<strong>Downloads/gemini-export/</strong></li>
+        <li>💡 启用悬浮面板后，导出进度会在页面右侧实时显示</li>
       </ul>
     </div>
   </div>

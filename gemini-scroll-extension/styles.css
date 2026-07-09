@@ -48,6 +48,74 @@ h3 {
   border-left: 4px solid #9c27b0;
 }
 
+/* Debug section */
+.debug-section {
+  border-left: 4px solid #ff9800;
+}
+
+.debug-btn {
+  background-color: #ff9800;
+  color: white;
+  font-size: 14px;
+  padding: 12px;
+  margin-right: 8px;
+  margin-bottom: 8px;
+}
+
+.debug-btn:hover {
+  background-color: #f57c00;
+}
+
+/* Settings section */
+.settings-section {
+  border-left: 4px solid #607d8b;
+}
+
+.settings-item {
+  margin-bottom: 12px;
+  padding: 8px 0;
+}
+
+.settings-item label {
+  display: block;
+  color: #333;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.settings-item select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: #fff;
+  color: #333;
+}
+
+.settings-item input[type="checkbox"] {
+  margin-right: 8px;
+  width: 18px;
+  height: 18px;
+}
+
+.settings-btn {
+  background-color: #607d8b;
+  color: white;
+  font-size: 14px;
+  padding: 12px;
+  margin-top: 10px;
+}
+
+.settings-btn:hover {
+  background-color: #546e7a;
+}
+
+.settings-status {
+  margin-top: 10px;
+}
+
 /* Buttons */
 .btn {
   padding: 10px 15px;

@@ -1,7 +1,7 @@
 // Gemini Scroll Tester Extension - Content Script
 // 测试 Gemini 页面的各种滚动方法，支持断点续传
 
-console.log('🟢 Gemini Scroll Tester v1.0.5 loaded');
+console.log('🟢 Gemini Chat Exporter v1.0.5 loaded');
 
 // ============================================
 // 全局变量 - 导出进度状态
@@ -13,6 +13,175 @@ let exportState = {
   exportedUrls: [],     // 已导出的会话 URL
   isRunning: false      // 是否正在导出
 };
+
+// ============================================
+// 悬浮面板 - 实时显示导出进度
+// ============================================
+
+let floatingPanel = null;
+
+async function loadSettings() {
+  try {
+    const stored = await chrome.storage.local.get(['geminiExportSettings']);
+    return stored.geminiExportSettings || { format: 'markdown', enablePanel: true };
+  } catch (e) {
+    return { format: 'markdown', enablePanel: true };
+  }
+}
+
+async function createFloatingPanel() {
+  const settings = await loadSettings();
+
+  if (!settings.enablePanel) {
+    return;
+  }
+
+  // 如果已存在，不重复创建
+  if (floatingPanel) {
+    return;
+  }
+
+  // 创建悬浮面板
+  floatingPanel = document.createElement('div');
+  floatingPanel.id = 'gemini-export-panel';
+  floatingPanel.style.cssText = `
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 350px;
+    max-height: 500px;
+    background: #ffffff;
+    border: 2px solid #9c27b0;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 99999;
+    padding: 15px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow-y: auto;
+  `;
+
+  // 创建标题
+  const title = document.createElement('div');
+  title.style.cssText = `
+    font-size: 16px;
+    font-weight: 600;
+    color: #9c27b0;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  `;
+  title.innerHTML = `
+    <span>📤 Gemini Export Progress</span>
+    <button id="close-panel-btn" style="
+      background: none;
+      border: none;
+      color: #999;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      margin-left: 10px;
+    ">×</button>
+  `;
+
+  // 创建内容区域
+  const content = document.createElement('div');
+  content.id = 'gemini-panel-content';
+  content.style.cssText = `
+    font-size: 13px;
+    color: #333;
+  `;
+  content.innerHTML = '<div style="color: #999; padding: 10px 0;">等待开始导出...</div>';
+
+  floatingPanel.appendChild(title);
+  floatingPanel.appendChild(content);
+  document.body.appendChild(floatingPanel);
+
+  // 关闭按钮
+  document.getElementById('close-panel-btn').addEventListener('click', () => {
+    if (floatingPanel) {
+      floatingPanel.style.display = 'none';
+    }
+  });
+
+  console.log('✅ Floating panel created');
+
+  // 加载已导出记录并显示
+  updateFloatingPanel();
+}
+
+async function updateFloatingPanel(currentIndex = null, total = null, currentTitle = null) {
+  if (!floatingPanel) {
+    return;
+  }
+
+  const content = document.getElementById('gemini-panel-content');
+  if (!content) {
+    return;
+  }
+
+  try {
+    // 加载已导出记录
+    const stored = await chrome.storage.local.get(['geminiExportRecords', 'geminiExportPaused']);
+    const records = stored.geminiExportRecords || [];
+    const paused = stored.geminiExportPaused || false;
+
+    let html = '';
+
+    if (paused) {
+      html += `<div style="background: #fff3cd; padding: 8px; border-radius: 4px; margin-bottom: 10px; border: 1px solid #ffc107;">
+        ⏸ 导出已暂停
+      </div>`;
+    }
+
+    if (currentIndex !== null && total !== null) {
+      // 显示当前进度
+      html += `<div style="background: #e8f5e9; padding: 8px; border-radius: 4px; margin-bottom: 10px; border: 1px solid #c8e6c9;">
+        <div style="font-weight: 600; color: #2e7d32;">🔄 正在导出: ${currentIndex + 1}/${total}</div>
+        ${currentTitle ? `<div style="color: #555; margin-top: 4px;">${currentTitle.substring(0, 40)}</div>` : ''}
+      </div>`;
+    }
+
+    // 显示已导出记录
+    html += `<div style="font-weight: 600; margin-bottom: 6px; color: #1976d2;">✅ 已导出: ${records.length} 个会话</div>`;
+
+    if (records.length > 0) {
+      html += `<div style="max-height: 250px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; background: #f9f9f9;">`;
+
+      // 只显示最近的10条
+      const recentRecords = records.slice(-10).reverse();
+      recentRecords.forEach((record, index) => {
+        html += `<div style="padding: 6px 10px; border-bottom: 1px solid #eee;">
+          <span style="color: #666; font-size: 11px;">#${records.length - index}</span>
+          <span style="margin-left: 8px;">${record.title?.substring(0, 30) || 'Unknown'}</span>
+          <span style="color: #999; font-size: 11px; margin-left: 8px;">${record.messageCount || 0}条</span>
+        </div>`;
+      });
+
+      if (records.length > 10) {
+        html += `<div style="padding: 6px 10px; text-align: center; color: #999; font-size: 11px;">
+          ... 更早的 ${records.length - 10} 个会话
+        </div>`;
+      }
+
+      html += '</div>';
+    }
+
+    content.innerHTML = html;
+
+  } catch (e) {
+    console.error('Failed to update floating panel:', e);
+  }
+}
+
+// 监听 storage 变化，自动更新面板
+chrome.storage.onChanged.addListener((changes, namespace) => {
+  if (namespace === 'local') {
+    if (changes.geminiExportRecords || changes.geminiExportPaused) {
+      updateFloatingPanel();
+    }
+  }
+});
 
 // ============================================
 // 辅助函数
@@ -1060,6 +1229,15 @@ async function autoExportAllChats() {
   console.log('🚀 Starting automated batch export with resume support...');
 
   // ============================================
+  // 0. 加载导出设置并创建悬浮面板
+  // ============================================
+  const settings = await loadSettings();
+
+  if (settings.enablePanel) {
+    await createFloatingPanel();
+  }
+
+  // ============================================
   // 1. 加载已导出的记录（断点续传）
   // ============================================
   let exportRecords = [];
@@ -1122,6 +1300,11 @@ async function autoExportAllChats() {
     const chat = titles[i];
     console.log(`\n🔄 Processing chat ${i + 1}/${titles.length}: "${chat.title}"`);
 
+    // 更新悬浮面板
+    if (settings.enablePanel) {
+      await updateFloatingPanel(i, titles.length, chat.title);
+    }
+
     // ============================================
     // 跳过已导出的会话（检查 URL 是否在记录中）
     // ============================================
@@ -1167,7 +1350,7 @@ async function autoExportAllChats() {
       console.log(`✅ Extracted ${extractResult.messages.length} messages`);
 
       // ============================================
-      // 立即导出这一个会话（参照外层插件）
+      // 立即导出这一个会话（根据设置选择格式）
       // ============================================
       const chatData = {
         title: extractResult.title,
@@ -1186,10 +1369,14 @@ async function autoExportAllChats() {
       const dateStr = new Date().toISOString().split('T')[0];
       const filename = `gemini-export/${cleanTitle}-${dateStr}`;
 
-      console.log(`📥 Downloading: ${filename}.md`);
-
-      // 使用 Chrome downloads API 下载（参照外层插件）
-      await downloadSingleChatAsMarkdown(chatData, filename);
+      // 根据设置选择下载格式
+      if (settings.format === 'json') {
+        console.log(`📥 Downloading as JSON: ${filename}.json`);
+        await downloadSingleChatAsJSON(chatData, filename);
+      } else {
+        console.log(`📥 Downloading as Markdown: ${filename}.md`);
+        await downloadSingleChatAsMarkdown(chatData, filename);
+      }
 
       // ============================================
       // 保存导出记录到 storage（断点续传）
@@ -1273,7 +1460,7 @@ async function downloadSingleChatAsMarkdown(chatData, filename) {
       }
 
       markdownContent += `\n---\n\n`;
-      markdownContent += `*导出自 Gemini Scroll Tester v1.0.3*\n`;
+      markdownContent += `*导出自 Gemini Chat Exporter v1.0.5*\n`;
 
       // 创建 Blob
       const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
@@ -1281,7 +1468,85 @@ async function downloadSingleChatAsMarkdown(chatData, filename) {
 
       const fullFilename = `${filename}.md`;
 
-      // 使用 Chrome downloads API（参照外层插件）
+      // 使用 Chrome downloads API
+      if (typeof chrome !== 'undefined' && chrome.downloads) {
+        chrome.downloads.download({
+          url: url,
+          filename: fullFilename,
+          saveAs: false
+        }, (downloadId) => {
+          if (chrome.runtime.lastError) {
+            console.error('Chrome download failed:', chrome.runtime.lastError);
+            // Fallback: 使用 a.click 方法
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fullFilename;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              resolve();
+            }, 100);
+          } else {
+            console.log('✅ Download started with ID:', downloadId);
+            setTimeout(() => {
+              URL.revokeObjectURL(url);
+              resolve();
+            }, 500);
+          }
+        });
+      } else {
+        // Fallback: 使用 a.click 方法
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fullFilename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          resolve();
+        }, 100);
+      }
+
+    } catch (error) {
+      console.error('Download error:', error);
+      reject(error);
+    }
+  });
+}
+
+// ============================================
+// 下载单个会话为 JSON
+// ============================================
+
+async function downloadSingleChatAsJSON(chatData, filename) {
+  return new Promise((resolve, reject) => {
+    try {
+      // 生成 JSON 内容
+      const jsonData = {
+        title: chatData.title || 'Gemini Chat',
+        url: chatData.url,
+        exportTime: chatData.timestamp,
+        messageCount: chatData.messages?.length || 0,
+        messages: chatData.messages || [],
+        metadata: {
+          exporter: 'Gemini Chat Exporter v1.0.5',
+          format: 'json'
+        }
+      };
+
+      // 创建 JSON 字符串
+      const jsonString = JSON.stringify(jsonData, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const fullFilename = `${filename}.json`;
+
+      // 使用 Chrome downloads API
       if (typeof chrome !== 'undefined' && chrome.downloads) {
         chrome.downloads.download({
           url: url,
@@ -1421,6 +1686,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       // 自动化批量导出所有会话
       case 'auto_export_all':
         result = await autoExportAllChats();
+        break;
+
+      // 更新设置
+      case 'update_settings':
+        const settings = await loadSettings();
+        if (settings.enablePanel) {
+          await createFloatingPanel();
+          floatingPanel?.style.display = 'block';
+        } else if (floatingPanel) {
+          floatingPanel.style.display = 'none';
+        }
+        result = { success: true, message: 'Settings updated' };
+        break;
+
+      // 创建悬浮面板
+      case 'create_panel':
+        await createFloatingPanel();
+        result = { success: true, message: 'Panel created' };
         break;
 
       default:
