@@ -114,7 +114,7 @@ function displayError(elementId, errorMsg) {
 async function sendMessageToContentScript(action) {
   return new Promise((resolve, reject) => {
     // 获取当前活动标签
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
       if (tabs.length === 0) {
         reject('未找到活动标签');
         return;
@@ -128,10 +128,39 @@ async function sendMessageToContentScript(action) {
         return;
       }
 
-      // 发送消息到 content script
+      // 尝试发送消息到 content script
       chrome.tabs.sendMessage(tab.id, { action: action }, (response) => {
         if (chrome.runtime.lastError) {
-          reject(chrome.runtime.lastError.message);
+          const errorMsg = chrome.runtime.lastError.message;
+
+          // 如果 content script 未加载，尝试注入
+          if (errorMsg.includes('Receiving end does not exist') || errorMsg.includes('Cannot access')) {
+            console.log('⚠️ Content script not loaded, injecting...');
+
+            // 注入 content script
+            chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              files: ['content.js']
+            }, () => {
+              if (chrome.runtime.lastError) {
+                reject('注入脚本失败，请刷新 Gemini 页面后重试');
+                return;
+              }
+
+              // 等待脚本加载后重试发送消息
+              setTimeout(() => {
+                chrome.tabs.sendMessage(tab.id, { action: action }, (retryResponse) => {
+                  if (chrome.runtime.lastError) {
+                    reject('连接失败，请刷新 Gemini 页面（按 F5）后重试');
+                    return;
+                  }
+                  resolve(retryResponse);
+                });
+              }, 500);
+            });
+          } else {
+            reject(errorMsg);
+          }
           return;
         }
 
