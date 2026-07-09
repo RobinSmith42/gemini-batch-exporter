@@ -25,12 +25,12 @@
 
 ## 🚀 安装方法
 
-1. 下载本文件夹（`gemini-scroll-extension`）
+1. 下载本文件夹（`gemini-chat-exporter`）
 2. 打开 Chrome 浏览器
 3. 进入扩展管理页面：`chrome://extensions/`
 4. 开启"开发者模式"（右上角）
 5. 点击"加载已解压的扩展程序"
-6. 选择 `gemini-scroll-extension` 文件夹
+6. 选择 `gemini-chat-exporter` 文件夹
 
 ## 📖 使用方法
 
@@ -70,7 +70,7 @@
 ## 📋 文件结构
 
 ```
-gemini-scroll-extension/
+gemini-chat-exporter/
 ├── manifest.json       # Extension 配置文件
 ├── content.js          # 内容脚本（核心导出逻辑）
 ├── popup.html          # Popup UI界面

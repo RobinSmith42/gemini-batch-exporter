@@ -1,4 +1,4 @@
-// Gemini Scroll Tester - Popup Script
+// Gemini Chat Exporter - Popup Script
 
 console.log('Popup script loaded');
 

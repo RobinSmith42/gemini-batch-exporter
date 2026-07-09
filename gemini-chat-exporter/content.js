@@ -1,5 +1,5 @@
-// Gemini Scroll Tester Extension - Content Script
-// 测试 Gemini 页面的各种滚动方法，支持断点续传
+// Gemini Chat Exporter - Content Script
+// 导出所有 Gemini 聊天记录，支持断点续传和实时进度显示
 
 console.log('🟢 Gemini Chat Exporter v1.0.5 loaded');
 
@@ -1216,7 +1216,7 @@ function generateMarkdownContent(chatData) {
   }
 
   content += `\n---\n\n`;
-  content += `*导出自 Gemini Scroll Tester v1.0.2*\n`;
+  content += `*导出自 Gemini Chat Exporter v1.0.5*\n`;
 
   return content;
 }
@@ -1718,4 +1718,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // 保持消息通道打开，等待异步响应
 });
 
-console.log('✅ Gemini Scroll Tester ready');
+console.log('✅ Gemini Chat Exporter ready');

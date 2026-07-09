@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Gemini Chat Exporter",
-  "version": "1.0.0",
-  "description": "Export all Gemini chats with full conversation history and resume support",
+  "version": "1.0.5",
+  "description": "Export all Gemini chats with full conversation history, resume support, and real-time progress display",
   "permissions": [
     "activeTab",
     "scripting",
